@@ -7,7 +7,9 @@
   <h1>发表</h1>
   <p class="write-lead">在手机上记下一条想法。提交后大约 1 分钟会上线。</p>
 
-  <section class="write-gate" id="write-gate">
+  <p class="write-flash" id="write-flash" hidden></p>
+
+  <form class="write-gate" id="write-gate">
     <label class="admin-field">
       <span>管理员密码</span>
       <input type="password" id="admin-pwd" placeholder="输入密码" autocomplete="current-password">
@@ -23,8 +25,8 @@
         <input type="url" id="worker-url" value="https://music-admin.shenck.workers.dev" placeholder="https://music-admin.xxx.workers.dev" autocomplete="off">
       </label>
     </details>
-    <button class="nav-btn is-on write-btn" id="btn-connect" type="button">进入</button>
-  </section>
+    <button class="nav-btn is-on write-btn" id="btn-connect" type="submit">进入</button>
+  </form>
 
   <form class="write-form" id="write-form" hidden>
     <label class="admin-field">
@@ -44,12 +46,11 @@
     <button class="nav-btn nav-btn-submit write-btn" id="btn-th-add" type="submit">发布想法</button>
   </form>
 
-  <p class="write-flash" id="write-flash" hidden></p>
   <ol class="admin-list write-recent" id="thought-list" hidden></ol>
   <p class="write-foot"><a href="{{ "admin/" | relURL }}">打开后台</a></p>
 </div>
 {{ end }}
 
 {{ define "scripts" }}
-<script src="{{ "js/write.js" | relURL }}?v=2" defer></script>
+<script src="{{ "js/write.js" | relURL }}?v=3" defer></script>
 {{ end }}

@@ -1468,8 +1468,11 @@ body.is-write .stage { padding: 0; }
   margin-top: 16px;
   font-size: .88rem;
   color: var(--green-deep);
+  padding: 9px 11px;
+  border-radius: 6px;
+  background: #eef7f0;
 }
-.write-flash.is-error { color: #b33; }
+.write-flash.is-error { color: #b33; background: #fdf1ef; }
 
 .write-recent { margin-top: 28px; }
 .write-foot {
