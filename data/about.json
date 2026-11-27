@@ -5,7 +5,7 @@
   "email_alt": "shenck688@gmail.com",
   "location_zh": "杭州市浙江大学玉泉校区周亦卿科技大楼 209",
   "location_en": "Room 209, Zhou Yiqing Science and Technology Building, Yuquan Campus, Zhejiang University, Hangzhou",
-  "portrait": "",
+  "portrait": "images/portrait.jpg",
   "bio": "浙江大学生物医学工程专业学生，预计 2028 年毕业，现在杭州。\n\n这几句是排版试样：用来查看介绍写成两三段时的字号、行距和栏宽，并不增加新的履历。平时在这里放一点学习和生活的记录。",
   "bio_en": "A Biomedical Engineering student at Zhejiang University, expected to graduate in 2028, now in Hangzhou.\n\nThese lines are typography samples: they show how an introduction looks when written in two or three paragraphs — type size, line spacing, and column width — and do not add any new biographical claims. This is a place for a few notes on study and everyday life.",
   "sample": true,

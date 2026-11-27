@@ -59,7 +59,15 @@ export default {
       }
 
       if (url.pathname === "/api/login" && request.method === "POST") {
-        requireAuth(request, env);
+        const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+        if (loginBlocked(ip)) throw httpErr(429, "尝试次数太多，请 15 分钟后再来。");
+        try {
+          requireAuth(request, env);
+        } catch (e) {
+          noteLoginFailure(ip);
+          throw e;
+        }
+        clearLoginFailures(ip);
         return json({ ok: true }, 200, cors);
       }
 
@@ -335,6 +343,11 @@ export default {
             return json({ ok: true, skipped: true }, 200, cors);
           }
           const ip = request.headers.get("CF-Connecting-IP") || "";
+          // Silently drop writes past the per-IP hourly cap: a page beacon
+          // ignores the response anyway, and this keeps KV write quota safe.
+          if (visitLimited(ip)) {
+            return json({ ok: true, skipped: true }, 200, cors);
+          }
           const event = { ip, path, at: nowIsoShanghai() };
           await recordVisit(env, event);
           return json({ ok: true, visit: event }, 200, cors);
@@ -400,7 +413,45 @@ function requireAuth(request, env) {
   const auth = request.headers.get("Authorization") || "";
   const pwd = auth.replace(/^Bearer\s+/i, "");
   if (!env.ADMIN_PASSWORD) throw httpErr(500, "服务端未设置 ADMIN_PASSWORD");
-  if (pwd !== env.ADMIN_PASSWORD) throw httpErr(401, "密码错误");
+  if (!timingSafeEqual(pwd, String(env.ADMIN_PASSWORD))) throw httpErr(401, "密码错误");
+}
+
+// XOR over equal-length padded strings so a wrong guess does not return
+// early on the first differing character (only the length leaks).
+function timingSafeEqual(a, b) {
+  a = String(a);
+  b = String(b);
+  const len = Math.max(a.length, b.length);
+  let diff = a.length === b.length ? 0 : 1;
+  for (let i = 0; i < len; i++) {
+    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  }
+  return diff === 0;
+}
+
+// Best-effort per-IP login failure limit (per isolate memory): 5 failures
+// in 15 minutes blocks further attempts, so online guessing is impractical.
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_FAILURES = 5;
+const loginFails = new Map();
+function loginBlocked(ip) {
+  const now = Date.now();
+  const fails = (loginFails.get(ip) || []).filter((t) => now - t < LOGIN_WINDOW_MS);
+  if (fails.length >= LOGIN_MAX_FAILURES) {
+    loginFails.set(ip, fails);
+    return true;
+  }
+  return false;
+}
+function noteLoginFailure(ip) {
+  const now = Date.now();
+  const fails = (loginFails.get(ip) || []).filter((t) => now - t < LOGIN_WINDOW_MS);
+  fails.push(now);
+  loginFails.set(ip, fails);
+  if (loginFails.size > 2000) loginFails.clear(); // crude memory guard
+}
+function clearLoginFailures(ip) {
+  loginFails.delete(ip);
 }
 
 function httpErr(status, message) {
@@ -413,7 +464,7 @@ function corsHeaders(request) {
   const origin = request.headers.get("Origin") || "*";
   return {
     "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Authorization, Content-Type",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin",
@@ -475,7 +526,9 @@ function asMessages(data) {
 }
 
 function normalizeMessage(m) {
-  const name = String(m.name || "").trim().slice(0, 40);
+  // Strip control chars from the name: it also lands in the git commit
+  // message ("Add guestbook message from …") and must not carry newlines.
+  const name = String(m.name || "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 40);
   const body = String(m.body || "").trim().slice(0, 500);
   if (!name || !body) throw httpErr(400, "昵称和留言内容不能为空");
   return {
@@ -500,6 +553,24 @@ function guestbookLimited(ip) {
   recent.push(now);
   gbHits.set(ip, recent);
   if (gbHits.size > 2000) gbHits.clear(); // crude memory guard
+  return false;
+}
+
+// Same shape for visit beacons: 60 records per IP per hour is far above
+// any human browsing pace, but caps scripted KV-write abuse.
+const VISIT_WINDOW_MS = 60 * 60 * 1000;
+const VISIT_MAX_PER_HOUR = 60;
+const visitHits = new Map();
+function visitLimited(ip) {
+  const now = Date.now();
+  const recent = (visitHits.get(ip) || []).filter((t) => now - t < VISIT_WINDOW_MS);
+  if (recent.length >= VISIT_MAX_PER_HOUR) {
+    visitHits.set(ip, recent);
+    return true;
+  }
+  recent.push(now);
+  visitHits.set(ip, recent);
+  if (visitHits.size > 2000) visitHits.clear(); // crude memory guard
   return false;
 }
 

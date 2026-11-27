@@ -1,4 +1,5 @@
 <footer class="colophon">
+  {{ if and (not (in .RelPermalink "/cv/")) (not (in .RelPermalink "/transcript/")) }}
   <nav class="colophon-nav" aria-label="页脚" data-i18n-aria-zh="页脚" data-i18n-aria-en="Footer">
     <a href="{{ "/" | relURL }}">{{ partial "i18n.html" (dict "zh" "空间" "en" "Space") }}</a>
     <a href="{{ "thoughts/" | relURL }}">{{ partial "i18n.html" (dict "zh" "想法" "en" "Thoughts") }}</a>
@@ -7,5 +8,6 @@
     <a href="{{ "photos/" | relURL }}">{{ partial "i18n.html" (dict "zh" "相册" "en" "Photos") }}</a>
     <a href="{{ "guestbook/" | relURL }}">{{ partial "i18n.html" (dict "zh" "留言" "en" "Guestbook") }}</a>
   </nav>
+  {{ end }}
   <p>{{ .Site.Params.author }}</p>
 </footer>

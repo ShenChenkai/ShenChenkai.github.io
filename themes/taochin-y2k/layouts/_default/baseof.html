@@ -12,7 +12,7 @@
 {{ end }}
   <div class="desk" data-title-zh="{{ $titleZh }}" data-title-en="{{ $titleEn }}">
     <div class="sheet">
-      {{ if not (in .RelPermalink "/write/") }}
+      {{ if and (not (in .RelPermalink "/write/")) (not (in .RelPermalink "/cv/")) (not (in .RelPermalink "/transcript/")) }}
       {{ partial "header.html" . }}
       {{ end }}
       <main class="stage">
@@ -23,7 +23,7 @@
       {{ end }}
     </div>
   </div>
-  {{ if and (not (in .RelPermalink "/write/")) (not (in .RelPermalink "/admin/")) }}
+  {{ if and (not (in .RelPermalink "/write/")) (not (in .RelPermalink "/admin/")) (not (in .RelPermalink "/cv/")) (not (in .RelPermalink "/transcript/")) }}
   <aside class="bgm" id="bgm" data-list="{{ "music-previews.json" | relURL }}">
     <button type="button" class="bgm-toggle" aria-pressed="false" aria-label="轻声播放背景音乐" data-i18n-aria-zh="轻声播放背景音乐" data-i18n-aria-en="Play background music quietly">
       <span class="bgm-disc">
@@ -41,7 +41,7 @@
   <script src="{{ "js/main.js" | relURL }}?v=6" defer></script>
   <script src="{{ "js/music.js" | relURL }}" defer></script>
   <script src="{{ "js/guestbook.js" | relURL }}?v=3" defer></script>
-  {{ if and (not (in .RelPermalink "/write/")) (not (in .RelPermalink "/admin/")) }}
+  {{ if and (not (in .RelPermalink "/write/")) (not (in .RelPermalink "/admin/")) (not (in .RelPermalink "/cv/")) (not (in .RelPermalink "/transcript/")) }}
   <script src="{{ "js/bgm.js" | relURL }}?v=2" defer></script>
   {{ end }}
   {{ block "scripts" . }}{{ end }}

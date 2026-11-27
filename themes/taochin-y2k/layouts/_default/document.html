@@ -1,0 +1,23 @@
+{{ define "main" }}
+{{ $pdf := .Params.pdf | default "" }}
+<article class="doc-page">
+  <header class="doc-head">
+    <h1>{{ .Title }}</h1>
+    {{ with .Params.identity }}
+    <p class="doc-id">{{ . }}</p>
+    {{ end }}
+    {{ with .Params.note }}
+    <p class="doc-note">{{ . }}</p>
+    {{ end }}
+    {{ if isset .Params "gpa_years" }}
+    {{ partial "gpa-chart.html" . }}
+    {{ end }}
+    {{ if $pdf }}
+    <p class="doc-link"><a href="{{ $pdf | relURL }}">{{ .Params.pdf_link | default "Open the PDF" }}</a></p>
+    {{ end }}
+  </header>
+  {{ if $pdf }}
+  <iframe class="doc-frame" src="{{ $pdf | relURL }}" title="{{ .Title }} (PDF)"></iframe>
+  {{ end }}
+</article>
+{{ end }}

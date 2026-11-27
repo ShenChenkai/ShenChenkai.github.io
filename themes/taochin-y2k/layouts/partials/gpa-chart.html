@@ -1,0 +1,89 @@
+{{/*
+  Bar chart of yearly GPAs on a 2.5–4.30 axis.
+  Values come from the page's front matter; do not invent figures here.
+*/}}
+{{ $ymin := 2.5 }}
+{{ $ymax := float (.Params.gpa_scale | default 4.30) }}
+{{ $span := math.Sub $ymax $ymin }}
+{{ $cum := float (.Params.gpa_cumulative | default 0) }}
+{{ $years := .Params.gpa_years }}
+{{ $plotX := 52.0 }}
+{{ $plotY := 56.0 }}
+{{ $plotW := 600.0 }}
+{{ $plotH := 220.0 }}
+{{ $plotBottom := math.Add $plotY $plotH }}
+{{ $barW := 58.0 }}
+{{ $n := len $years }}
+{{ $slot := math.Div $plotW $n }}
+{{ $ticks := slice 2.5 3.0 3.5 4.0 $ymax }}
+<figure class="doc-chart">
+  <figcaption class="doc-chart-cap">Yearly GPA on the 4.3 conversion scale. The vertical axis runs from 2.5 to 4.30 (it does not start at 0). Cumulative GPA is 3.97/4.30 ({{ .Params.gpa_cumulative_credits }} credits).</figcaption>
+  <svg class="doc-chart-svg" viewBox="0 0 680 380" role="img" aria-labelledby="gpa-chart-title gpa-chart-desc">
+    <title id="gpa-chart-title">Yearly GPA, 4.3 conversion scale</title>
+    <desc id="gpa-chart-desc">Vertical axis from 2.5 to 4.30. Year 1 (2024–2025) 3.83 from 57 credits; Year 2 (2025–2026) 4.11 from 46 credits; Year 3 (2026–2027, in progress, grades posted so far) 4.16 from 8.5 credits in 4 courses. Cumulative GPA 3.97 from 111.5 credits.</desc>
+    <defs>
+      <pattern id="doc-chart-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+        <line x1="0" y1="0" x2="0" y2="6" stroke="currentColor" stroke-width="2" opacity=".45"></line>
+      </pattern>
+    </defs>
+    {{ range $ticks }}
+    {{ $val := float . }}
+    {{ $y := math.Sub $plotBottom (math.Mul (math.Div (math.Sub $val $ymin) $span) $plotH) }}
+    {{ $isBase := le (math.Abs (math.Sub $val $ymin)) 0.001 }}
+    <line class="doc-chart-grid{{ if $isBase }} is-base{{ end }}" x1="{{ $plotX }}" y1="{{ printf "%.2f" $y }}" x2="{{ math.Add $plotX $plotW }}" y2="{{ printf "%.2f" $y }}"></line>
+    <text class="doc-chart-tick{{ if $isBase }} is-base{{ end }}" x="{{ math.Sub $plotX 8 }}" y="{{ printf "%.2f" $y }}" text-anchor="end" dominant-baseline="middle">{{ if ge $val 4.29 }}4.30{{ else }}{{ printf "%.1f" $val }}{{ end }}</text>
+    {{ end }}
+    {{ if $cum }}
+    {{ $cy := math.Sub $plotBottom (math.Mul (math.Div (math.Sub $cum $ymin) $span) $plotH) }}
+    <line class="doc-chart-cum" x1="{{ $plotX }}" y1="{{ printf "%.2f" $cy }}" x2="{{ math.Add $plotX $plotW }}" y2="{{ printf "%.2f" $cy }}"></line>
+    <text class="doc-chart-cum-label" x="{{ math.Add $plotX $plotW }}" y="{{ printf "%.2f" (math.Sub $cy 6) }}" text-anchor="end">Cumulative 3.97</text>
+    {{ end }}
+    {{ range $i, $yr := $years }}
+    {{ $g := float $yr.gpa }}
+    {{ $h := math.Mul (math.Div (math.Sub $g $ymin) $span) $plotH }}
+    {{ $x := math.Add $plotX (math.Sub (math.Mul $slot (math.Add $i 0.5)) (math.Div $barW 2)) }}
+    {{ $barY := math.Sub $plotBottom $h }}
+    {{ $cx := math.Add $x (math.Div $barW 2) }}
+    {{ $delay := math.Mul $i 0.12 }}
+    {{ $valDelay := math.Add $delay 0.4 }}
+    {{ $tip := printf "%s / 4.30 · %s" (printf "%.2f" $g) $yr.detail }}
+    {{ if $yr.in_progress }}
+    {{ $tip = printf "%s · %s" $tip $yr.status }}
+    {{ end }}
+    {{ $aria := printf "%s (%s): %.2f / 4.30, %s" $yr.label $yr.span $g $yr.detail }}
+    {{ if $yr.in_progress }}
+    {{ $aria = printf "%s (%s)" $aria $yr.status }}
+    {{ end }}
+    {{ $hitX := math.Sub (math.Add $plotX (math.Mul $slot $i)) 4 }}
+    {{ $hitW := math.Add $slot 8 }}
+    {{ $last := eq $i (sub $n 1) }}
+    <g class="doc-chart-col" tabindex="0" aria-label="{{ $aria }}">
+      <title>{{ $aria }}</title>
+      <rect class="doc-chart-hit" x="{{ printf "%.2f" $hitX }}" y="{{ $plotY }}" width="{{ printf "%.2f" $hitW }}" height="{{ $plotH }}"></rect>
+      {{ if $yr.in_progress }}
+      <rect class="doc-chart-bar is-progress" x="{{ printf "%.2f" $x }}" y="{{ printf "%.2f" $barY }}" width="{{ $barW }}" height="{{ printf "%.2f" $h }}" rx="2" style="animation-delay: {{ printf "%.2fs" $delay }}"></rect>
+      {{ else }}
+      <rect class="doc-chart-bar" x="{{ printf "%.2f" $x }}" y="{{ printf "%.2f" $barY }}" width="{{ $barW }}" height="{{ printf "%.2f" $h }}" rx="2" style="animation-delay: {{ printf "%.2fs" $delay }}"></rect>
+      {{ end }}
+      <text class="doc-chart-val" x="{{ printf "%.2f" $cx }}" y="{{ printf "%.2f" (math.Sub $barY 8) }}" text-anchor="middle" style="animation-delay: {{ printf "%.2fs" $valDelay }}">{{ printf "%.2f" $g }}</text>
+      {{ $tipX := math.Add $x (math.Add $barW 8) }}
+      {{ $tipAnchor := "start" }}
+      {{ if $last }}
+      {{ $tipX = math.Sub $x 8 }}
+      {{ $tipAnchor = "end" }}
+      {{ end }}
+      {{ $tipY := math.Sub $barY 10 }}
+      <g class="doc-chart-tip" transform="translate({{ printf "%.2f" $tipX }} {{ printf "%.2f" $tipY }})" text-anchor="{{ $tipAnchor }}">
+        <text class="doc-chart-tip-gpa" x="0" y="0">{{ printf "%.2f" $g }} / 4.30</text>
+        <text class="doc-chart-tip-cr" x="0" y="14">{{ $yr.detail }}{{ if $yr.in_progress }} · in progress{{ end }}</text>
+      </g>
+      <text class="doc-chart-label" x="{{ printf "%.2f" $cx }}" y="{{ math.Add $plotBottom 18 }}" text-anchor="middle">{{ $yr.label }}</text>
+      <text class="doc-chart-sub" x="{{ printf "%.2f" $cx }}" y="{{ math.Add $plotBottom 34 }}" text-anchor="middle">{{ $yr.span }}</text>
+      <text class="doc-chart-sub" x="{{ printf "%.2f" $cx }}" y="{{ math.Add $plotBottom 50 }}" text-anchor="middle">{{ $yr.detail }}</text>
+      {{ if $yr.in_progress }}
+      <text class="doc-chart-sub is-progress" x="{{ printf "%.2f" $cx }}" y="{{ math.Add $plotBottom 66 }}" text-anchor="middle">{{ $yr.status }}</text>
+      {{ end }}
+    </g>
+    {{ end }}
+  </svg>
+</figure>
