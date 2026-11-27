@@ -6,13 +6,14 @@
 {{ end }}
 {{ if not $album }}
 <header class="room-head">
-  <p class="room-back"><a href="{{ "music/" | relURL }}">« 音乐</a></p>
-  <h1>没有这张专辑</h1>
+  <p class="room-back"><a href="{{ "music/" | relURL }}">« {{ partial "i18n.html" (dict "zh" "音乐" "en" "Music") }}</a></p>
+  <h1>{{ partial "i18n.html" (dict "zh" "没有这张专辑" "en" "Album not found") }}</h1>
 </header>
 {{ else }}
 {{ $tracks := $album.tracks | default slice }}
+{{ $n := len $tracks }}
 <header class="room-head release-head">
-  <p class="room-back"><a href="{{ "music/" | relURL }}">« 音乐</a></p>
+  <p class="room-back"><a href="{{ "music/" | relURL }}">« {{ partial "i18n.html" (dict "zh" "音乐" "en" "Music") }}</a></p>
   <div class="release">
     <div class="release-cover">
       <span class="sleeve sleeve-lg{{ if not $album.cover }} is-empty{{ end }}">
@@ -24,7 +25,7 @@
     <div class="release-meta">
       <h1>{{ $album.title }}</h1>
       <p class="release-artist">{{ $album.artist }}</p>
-      <p class="release-sub">{{ with $album.year }}{{ . }} · {{ end }}{{ len $tracks }} 首</p>
+      <p class="release-sub">{{ with $album.year }}{{ . }} · {{ end }}{{ partial "i18n.html" (dict "zh" (printf "%d 首" $n) "en" (cond (eq $n 1) "1 track" (printf "%d tracks" $n))) }}</p>
     </div>
   </div>
 </header>
@@ -41,7 +42,7 @@
         <span class="track-title">{{ .title }}</span>
         <span class="track-artist">{{ .artist }}</span>
       </span>
-      <span class="track-cue" aria-hidden="true">播放</span>
+      <span class="track-cue" aria-hidden="true">{{ partial "i18n.html" (dict "zh" "播放" "en" "Play") }}</span>
     </button>
     {{ else }}
     <div class="track-static">
@@ -51,9 +52,9 @@
         <span class="track-artist">{{ .artist }}</span>
       </span>
       {{ if .link }}
-      <a class="track-out" href="{{ .link }}" rel="noopener noreferrer">打开</a>
+      <a class="track-out" href="{{ .link }}" rel="noopener noreferrer">{{ partial "i18n.html" (dict "zh" "打开" "en" "Open") }}</a>
       {{ else }}
-      <span class="track-cue is-off">暂无试听</span>
+      <span class="track-cue is-off">{{ partial "i18n.html" (dict "zh" "暂无试听" "en" "No preview") }}</span>
       {{ end }}
     </div>
     {{ end }}
@@ -61,8 +62,7 @@
   {{ end }}
 </ol>
 {{ else }}
-  <p class="empty">这张专辑还没有收录歌曲。</p>
+  <p class="empty">{{ partial "i18n.html" (dict "zh" "这张专辑还没有收录歌曲。" "en" "This album has no tracks yet.") }}</p>
 {{ end }}
 {{ end }}
 {{ end }}
-

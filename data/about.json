@@ -7,83 +7,52 @@
   "location_en": "Room 209, Zhou Yiqing Science and Technology Building, Yuquan Campus, Zhejiang University, Hangzhou",
   "portrait": "",
   "bio": "浙江大学生物医学工程专业学生，预计 2028 年毕业，现在杭州。\n\n这几句是排版试样：用来查看介绍写成两三段时的字号、行距和栏宽，并不增加新的履历。平时在这里放一点学习和生活的记录。",
+  "bio_en": "A Biomedical Engineering student at Zhejiang University, expected to graduate in 2028, now in Hangzhou.\n\nThese lines are typography samples: they show how an introduction looks when written in two or three paragraphs — type size, line spacing, and column width — and do not add any new biographical claims. This is a place for a few notes on study and everyday life.",
   "sample": true,
   "education": [
     {
       "org": "Zhejiang University",
       "detail": "College of Biomedical Engineering and Instrument Science, B.E.",
-      "when": "2024 — 2028 (expected)"
+      "when": "August 2024 — June 2028 (expected)",
+      "org_zh": "浙江大学",
+      "detail_zh": "生物医学工程与仪器科学学院，工学学士",
+      "when_zh": "2024 — 2028（预计毕业）"
     },
     {
       "org": "Hangzhou Yuhang Senior High School",
-      "detail": "",
-      "when": ""
+      "detail": "High School",
+      "when": "September 2021 — June 2024",
+      "org_zh": "杭州市余杭高级中学",
+      "detail_zh": "高中",
+      "when_zh": ""
     }
   ],
   "projects": [
     {
-      "author": "C. Shen",
-      "title": "Queqiao",
-      "subtitle": "A LAN file-transfer system for Windows and Mac",
-      "source": "",
-      "when": "2026",
-      "url": "",
-      "note": "Unpublished software"
+      "citation": "C. Shen, “Oh My HumMod: An MCP server for driving HumMod / QCP physiology engines,” GitHub, 2026. [Online]. Available: https://github.com/TaoChnn/oh-my-hummod"
     },
     {
-      "author": "C. Shen",
-      "title": "Oh My HumMod",
-      "subtitle": "An MCP server for driving HumMod / QCP physiology engines",
-      "source": "GitHub",
-      "when": "2026",
-      "url": "https://github.com/TaoChnn/oh-my-hummod"
+      "citation": "C. Shen, “Queqiao: A LAN file-transfer system for Windows and Mac,” 2026. Unpublished software."
     },
     {
-      "author": "C. Shen",
-      "title": "EarAst",
-      "subtitle": "A WeChat mini program for hearing and ear-use health",
-      "source": "GitHub",
-      "when": "2026",
-      "url": "https://github.com/ShenChenkai/HearHealth"
+      "citation": "C. Shen, “EarAst: A WeChat mini program for hearing and ear-use health,” GitHub, 2026. [Online]. Available: https://github.com/ShenChenkai/HearHealth"
     },
     {
-      "author": "C. Shen",
-      "title": "VOCA",
-      "subtitle": "A terminal vocabulary trainer",
-      "source": "GitHub",
-      "when": "2026",
-      "url": "https://github.com/ShenChenkai/VOCAbulary"
+      "citation": "C. Shen, “VOCA: A terminal vocabulary trainer,” GitHub, 2026. [Online]. Available: https://github.com/ShenChenkai/VOCAbulary"
     },
     {
-      "author": "C. Shen",
-      "title": "SpeakMath",
-      "subtitle": "An Obsidian plugin that turns natural language into LaTeX",
-      "source": "GitHub",
-      "when": "2026",
-      "url": "https://github.com/TaoChnn/SpeakMath"
+      "citation": "C. Shen, “SpeakMath: An Obsidian plugin that turns natural language into LaTeX,” GitHub, 2026. [Online]. Available: https://github.com/TaoChnn/SpeakMath"
     }
   ],
   "papers": [
     {
-      "author": "C. Shen",
-      "title": "A preprocessing method for wearable physiological signals (sample typography)",
-      "source": "Sample Journal",
-      "when": "2026",
-      "url": ""
+      "citation": "C. Shen, “A preprocessing method for wearable physiological signals (sample typography),” Sample Journal, 2026."
     },
     {
-      "author": "C. Shen",
-      "title": "Lightweight features for photoplethysmography in short recordings (sample typography)",
-      "source": "Sample Conf. on Biomedical Engineering",
-      "when": "2025",
-      "url": ""
+      "citation": "C. Shen, “Lightweight features for photoplethysmography in short recordings (sample typography),” Sample Conf. on Biomedical Engineering, 2025."
     },
     {
-      "author": "C. Shen",
-      "title": "Class lab notes: an EEG recording exercise (sample typography)",
-      "source": "Course report",
-      "when": "2025",
-      "url": ""
+      "citation": "C. Shen, “Class lab notes: an EEG recording exercise (sample typography),” Course report, 2025."
     }
   ]
 }

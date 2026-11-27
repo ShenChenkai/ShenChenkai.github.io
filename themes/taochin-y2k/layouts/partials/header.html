@@ -3,15 +3,18 @@
   <div class="logo-tab">
     <span class="tab-ring tab-ring-l" aria-hidden="true"></span>
     <span class="tab-ring tab-ring-r" aria-hidden="true"></span>
-    <a class="logo" href="{{ "/" | relURL }}">TaoChn</a>
-    <p class="tagline">{{ .Site.Params.tagline }}</p>
+    <a class="logo" href="{{ "/" | relURL }}">Welcome to My Page</a>
   </div>
-  <nav class="nav" aria-label="栏目">
-    <a class="nav-btn{{ if .IsHome }} is-on{{ end }}" href="{{ "/" | relURL }}">空间</a>
-    <a class="nav-btn{{ if in $here "/thoughts/" }} is-on{{ end }}" href="{{ "thoughts/" | relURL }}">想法</a>
-    <a class="nav-btn{{ if in $here "/tech/" }} is-on{{ end }}" href="{{ "tech/" | relURL }}">技术</a>
-    <a class="nav-btn{{ if in $here "/music/" }} is-on{{ end }}" href="{{ "music/" | relURL }}">音乐</a>
-    <a class="nav-btn{{ if in $here "/photos/" }} is-on{{ end }}" href="{{ "photos/" | relURL }}">相册</a>
-    <a class="nav-btn{{ if in $here "/guestbook/" }} is-on{{ end }}" href="{{ "guestbook/" | relURL }}">留言</a>
+  <div class="lang-switch" role="group" aria-label="语言" data-i18n-aria-zh="语言" data-i18n-aria-en="Language">
+    <button type="button" class="lang-btn is-on" data-lang="zh" aria-pressed="true">中</button>
+    <button type="button" class="lang-btn" data-lang="en" aria-pressed="false">EN</button>
+  </div>
+  <nav class="nav" aria-label="栏目" data-i18n-aria-zh="栏目" data-i18n-aria-en="Sections">
+    <a class="nav-btn{{ if .IsHome }} is-on{{ end }}" href="{{ "/" | relURL }}">{{ partial "i18n.html" (dict "zh" "空间" "en" "Space") }}</a>
+    <a class="nav-btn{{ if in $here "/thoughts/" }} is-on{{ end }}" href="{{ "thoughts/" | relURL }}">{{ partial "i18n.html" (dict "zh" "想法" "en" "Thoughts") }}</a>
+    <a class="nav-btn{{ if in $here "/tech/" }} is-on{{ end }}" href="{{ "tech/" | relURL }}">{{ partial "i18n.html" (dict "zh" "技术" "en" "Tech") }}</a>
+    <a class="nav-btn{{ if in $here "/music/" }} is-on{{ end }}" href="{{ "music/" | relURL }}">{{ partial "i18n.html" (dict "zh" "音乐" "en" "Music") }}</a>
+    <a class="nav-btn{{ if in $here "/photos/" }} is-on{{ end }}" href="{{ "photos/" | relURL }}">{{ partial "i18n.html" (dict "zh" "相册" "en" "Photos") }}</a>
+    <a class="nav-btn{{ if in $here "/guestbook/" }} is-on{{ end }}" href="{{ "guestbook/" | relURL }}">{{ partial "i18n.html" (dict "zh" "留言" "en" "Guestbook") }}</a>
   </nav>
 </header>

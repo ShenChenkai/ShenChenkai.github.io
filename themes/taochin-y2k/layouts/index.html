@@ -13,89 +13,119 @@
 {{ $about := .Site.Data.about }}
 <section class="about" id="space">
   <div class="about-hero">
-    <figure class="portrait{{ if not $about.portrait }} is-empty{{ end }}">
+    <div class="about-hero-inner">
+    <figure class="portrait{{ if $about.portrait }} is-photo{{ else }} is-empty{{ end }}"{{ if not $about.portrait }} aria-label="还没有放照片。" data-i18n-aria-zh="还没有放照片。" data-i18n-aria-en="Photo not added yet."{{ end }}>
       {{ if $about.portrait }}
       <img src="{{ $about.portrait | relURL }}" alt="{{ $about.name_zh }}">
       {{ else }}
       <div class="portrait-slot" aria-hidden="true"><span>{{ slicestr $about.name_zh 0 1 }}</span></div>
-      <figcaption>Photo not added yet</figcaption>
       {{ end }}
     </figure>
     <div class="about-side">
       <div class="about-id">
-        <h1>{{ $about.name_en }}/{{ $about.name_zh }}</h1>
+        <h1>{{ partial "i18n.html" (dict "zh" ($about.name_zh | default $about.name_en) "en" ($about.name_en | default $about.name_zh)) }}</h1>
         {{ if or $about.email $about.email_alt }}
-        <p class="email">{{ with $about.email }}<a href="mailto:{{ . }}">{{ . }}</a>{{ end }}{{ if and $about.email $about.email_alt }}/{{ end }}{{ with $about.email_alt }}<a href="mailto:{{ . }}">{{ . }}</a>{{ end }}</p>
+        <p class="email">{{ with $about.email }}<a href="mailto:{{ . }}">{{ . }}</a>{{ end }}{{ if and $about.email $about.email_alt }}<span class="email-sep">, </span>{{ end }}{{ with $about.email_alt }}<a href="mailto:{{ . }}">{{ . }}</a>{{ end }}</p>
         {{ end }}
         {{ with $about.location_zh }}
-        <p class="location">{{ . }}</p>
+        <p class="location i18n-zh" lang="zh">{{ . }}</p>
         {{ end }}
         {{ with $about.location_en }}
-        <p class="location-en">{{ . }}</p>
+        <p class="location i18n-en" lang="en">{{ . }}</p>
         {{ end }}
       </div>
-      <section class="about-edu">
-        <h2>Education</h2>
-        {{ with $about.education }}
-        <ul class="cv-list">
-          {{ range . }}
-          <li>
-            <p class="cv-org">{{ .org }}</p>
-            {{ with .detail }}<p class="cv-detail">{{ . }}</p>{{ end }}
-            {{ with .when }}<p class="cv-when">{{ . }}</p>{{ end }}
-          </li>
-          {{ end }}
-        </ul>
-        {{ else }}
-        <p class="cv-empty">No education listed yet.</p>
+      {{ $bioZh := $about.bio }}
+      {{ $bioEn := $about.bio_en | default $about.bio }}
+      {{ $parasZh := slice }}
+      {{ range split $bioZh "\n" }}
+        {{ $p := strings.TrimSpace . }}
+        {{ if $p }}{{ $parasZh = $parasZh | append $p }}{{ end }}
+      {{ end }}
+      {{ $parasEn := slice }}
+      {{ range split $bioEn "\n" }}
+        {{ $p := strings.TrimSpace . }}
+        {{ if $p }}{{ $parasEn = $parasEn | append $p }}{{ end }}
+      {{ end }}
+      <div class="about-intro i18n-zh" lang="zh">
+        {{ range after 1 $parasZh }}
+          <p class="bio-note"><span class="bio-note-tag">试样</span>{{ . }}</p>
         {{ end }}
-      </section>
+      </div>
+      <div class="about-intro i18n-en" lang="en">
+        {{ range after 1 $parasEn }}
+          <p class="bio-note"><span class="bio-note-tag">Sample</span>{{ . }}</p>
+        {{ end }}
+      </div>
     </div>
-    <p class="hits" data-local-hits>Visits</p>
+    </div>
   </div>
   <div class="cv">
-    <div class="about-intro">
-      {{ range $para := split $about.bio "\n" }}
-        {{ $para = trim $para " \t\r" }}
-        {{ if $para }}<p class="bio">{{ $para }}</p>{{ end }}
+    <section class="about-edu">
+      <h2>{{ partial "i18n.html" (dict "zh" "教育经历" "en" "Education") }}</h2>
+      {{ with $about.education }}
+      <ul class="cv-list">
+        {{ range . }}
+        <li>
+          <div class="cv-row">
+            <p class="cv-org">{{ partial "i18n.html" (dict "zh" (.org_zh | default .org) "en" .org) }}</p>
+            {{ if or .when .when_zh }}
+            <p class="cv-when">{{ partial "i18n.html" (dict "zh" (.when_zh | default .when) "en" .when) }}</p>
+            {{ end }}
+          </div>
+          {{ if or .detail .detail_zh }}
+          <p class="cv-detail">{{ partial "i18n.html" (dict "zh" (.detail_zh | default .detail) "en" .detail) }}</p>
+          {{ end }}
+        </li>
+        {{ end }}
+      </ul>
+      {{ else }}
+      <p class="cv-empty">{{ partial "i18n.html" (dict "zh" "还没有填写教育经历。" "en" "No education listed yet.") }}</p>
       {{ end }}
-    </div>
+    </section>
     <section class="about-projects">
-      <h2>项目</h2>
+      <h2>{{ partial "i18n.html" (dict "zh" "项目" "en" "Projects") }}</h2>
       {{ with $about.projects }}
       <ol class="biblio">
         {{ range . }}
         <li>
+          {{ with .citation }}
+            {{ partial "biblio-citation.html" . }}
+          {{ else }}
           <span class="biblio-author">{{ .author }}</span>,
           “{{ if .url }}<a class="biblio-title" href="{{ .url }}" rel="noopener noreferrer">{{ .title }}{{ with .subtitle }}: {{ . }}{{ end }}</a>{{ else }}<cite class="biblio-title">{{ .title }}{{ with .subtitle }}: {{ . }}{{ end }}</cite>{{ end }},”
           {{ with .source }}{{ . }}, {{ end }}{{ .when }}.
-          {{ with .url }}[Online]. Available: <a class="biblio-url" href="{{ . }}" rel="noopener noreferrer">{{ . }}</a>{{ end }}
+          {{ with .url }}[Online]. Available: <a class="biblio-url" href="{{ . }}" rel="noopener noreferrer">{{ . | htmlEscape | replaceRE `/` `/<wbr>` | safeHTML }}</a>{{ end }}
           {{ with .note }}{{ . }}.{{ end }}
+          {{ end }}
         </li>
         {{ end }}
       </ol>
       {{ else }}
-      <p class="cv-empty">还没有收录项目。</p>
+      <p class="cv-empty">{{ partial "i18n.html" (dict "zh" "还没有收录项目。" "en" "No projects listed yet.") }}</p>
       {{ end }}
     </section>
     <section class="about-papers">
-      <h2>论文</h2>
+      <h2>{{ partial "i18n.html" (dict "zh" "论文" "en" "Papers") }}</h2>
       {{ if $about.sample }}
-      <p class="standin-note">The papers listed below are typography samples, not a real publication list.</p>
+      <p class="standin-note">{{ partial "i18n.html" (dict "zh" "下列论文为排版试样，不是真实发表列表。" "en" "The papers listed below are typography samples, not a real publication list.") }}</p>
       {{ end }}
       {{ with $about.papers }}
       <ol class="biblio">
         {{ range . }}
         <li>
+          {{ with .citation }}
+            {{ partial "biblio-citation.html" . }}
+          {{ else }}
           <span class="biblio-author">{{ .author }}</span>,
           “{{ if .url }}<a class="biblio-title" href="{{ .url }}" rel="noopener noreferrer">{{ .title }}</a>{{ else }}<cite class="biblio-title">{{ .title }}</cite>{{ end }},”
           {{ with .source }}{{ . }}, {{ end }}{{ .when }}.
-          {{ with .url }}[Online]. Available: <a class="biblio-url" href="{{ . }}" rel="noopener noreferrer">{{ . }}</a>{{ end }}
+          {{ with .url }}[Online]. Available: <a class="biblio-url" href="{{ . }}" rel="noopener noreferrer">{{ . | htmlEscape | replaceRE `/` `/<wbr>` | safeHTML }}</a>{{ end }}
+          {{ end }}
         </li>
         {{ end }}
       </ol>
       {{ else }}
-      <p class="cv-empty">还没有收录论文。</p>
+      <p class="cv-empty">{{ partial "i18n.html" (dict "zh" "还没有收录论文。" "en" "No papers listed yet.") }}</p>
       {{ end }}
     </section>
   </div>
@@ -103,29 +133,29 @@
 
 <div class="home-deck">
   <article class="tease tease-thought">
-    <h2>想法</h2>
+    <h2>{{ partial "i18n.html" (dict "zh" "想法" "en" "Thoughts") }}</h2>
     {{ if $latest }}
       {{ $t := time.AsTime $latest.date }}
       {{ $sh := $t.UTC.Add (time.ParseDuration "8h") }}
-      <p class="tease-kicker">{{ if $.Site.Data.thoughts.sample }}试样 · {{ end }}{{ $sh.Format "2006-01-02" }}{{ with $latest.title }} · {{ . }}{{ end }}</p>
+      <p class="tease-kicker">{{ if $.Site.Data.thoughts.sample }}{{ partial "i18n.html" (dict "zh" "试样 · " "en" "Sample · ") }}{{ end }}{{ $sh.Format "2006-01-02" }}{{ with $latest.title }} · {{ . }}{{ end }}</p>
       <div class="tease-excerpt">{{ $latest.body | replaceRE "(?s)\n.*" "" | plainify }}</div>
     {{ else }}
-      <p class="tease-excerpt">这里还没有想法。</p>
+      <p class="tease-excerpt">{{ partial "i18n.html" (dict "zh" "这里还没有想法。" "en" "No thoughts here yet.") }}</p>
     {{ end }}
-    <a class="tease-go" href="{{ "thoughts/" | relURL }}">去想法 »</a>
+    <a class="tease-go" href="{{ "thoughts/" | relURL }}">{{ partial "i18n.html" (dict "zh" "去想法 »" "en" "Thoughts »") }}</a>
   </article>
 
   <article class="tease tease-book">
-    <h2>留言</h2>
-    <p class="tease-excerpt">还没有留言，人来了再写。</p>
-    <a class="tease-go" href="{{ "guestbook/" | relURL }}">去留言 »</a>
+    <h2>{{ partial "i18n.html" (dict "zh" "留言" "en" "Guestbook") }}</h2>
+    <p class="tease-excerpt">{{ partial "i18n.html" (dict "zh" "还没有留言，人来了再写。" "en" "No messages yet — write one when you stop by.") }}</p>
+    <a class="tease-go" href="{{ "guestbook/" | relURL }}">{{ partial "i18n.html" (dict "zh" "去留言 »" "en" "Guestbook »") }}</a>
   </article>
 </div>
 
 <section class="home-music">
   <div class="home-head">
-    <h2>音乐</h2>
-    <a class="tease-go" href="{{ "music/" | relURL }}">去音乐 »</a>
+    <h2>{{ partial "i18n.html" (dict "zh" "音乐" "en" "Music") }}</h2>
+    <a class="tease-go" href="{{ "music/" | relURL }}">{{ partial "i18n.html" (dict "zh" "去音乐 »" "en" "Music »") }}</a>
   </div>
   {{ if $albums }}
   <div class="corner-shelf">
@@ -149,15 +179,15 @@
 
 <section class="home-photos">
   <div class="home-head">
-    <h2>相册</h2>
-    <a class="tease-go" href="{{ "photos/" | relURL }}">去相册 »</a>
+    <h2>{{ partial "i18n.html" (dict "zh" "相册" "en" "Photos") }}</h2>
+    <a class="tease-go" href="{{ "photos/" | relURL }}">{{ partial "i18n.html" (dict "zh" "去相册 »" "en" "Photos »") }}</a>
   </div>
   <ul class="scatter">
     {{ range $i, $p := $photos }}
     <li style="--tilt: {{ if eq (mod $i 4) 0 }}-8deg{{ else if eq (mod $i 4) 1 }}5deg{{ else if eq (mod $i 4) 2 }}-3deg{{ else }}7deg{{ end }}; --shift: {{ if eq (mod $i 4) 0 }}-8px{{ else if eq (mod $i 4) 1 }}12px{{ else if eq (mod $i 4) 2 }}18px{{ else }}-4px{{ end }}">
       <figure class="polaroid polaroid-sm">
-        <img src="{{ $p.src | safeURL }}" alt="试样照片" loading="lazy">
-        <figcaption>试样 {{ $p.n }}</figcaption>
+        <img src="{{ $p.src | safeURL }}" alt="试样照片" loading="lazy" data-i18n-alt-zh="试样照片" data-i18n-alt-en="Sample photo">
+        <figcaption>{{ partial "i18n.html" (dict "zh" (printf "试样 %s" $p.n) "en" (printf "Sample %s" $p.n)) }}</figcaption>
       </figure>
     </li>
     {{ end }}

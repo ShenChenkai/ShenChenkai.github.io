@@ -3,8 +3,14 @@
 <head>
   {{ partial "head.html" . }}
 </head>
-<body class="is-{{ if .IsHome }}home{{ else if in .RelPermalink "/admin/" }}admin{{ else if in .RelPermalink "/write/" }}write{{ else }}{{ .Section | default "page" }}{{ end }}">
-  <div class="desk">
+<body class="is-{{ if .IsHome }}home{{ else if in .RelPermalink "/admin/" }}admin is-admin-login{{ else if in .RelPermalink "/write/" }}write{{ else }}{{ .Section | default "page" }}{{ end }}">
+{{ $titleZh := .Title }}
+{{ $titleEn := .Params.title_en | default .Title }}
+{{ if .IsHome }}
+  {{ $titleZh = .Site.Title }}
+  {{ $titleEn = .Site.Title }}
+{{ end }}
+  <div class="desk" data-title-zh="{{ $titleZh }}" data-title-en="{{ $titleEn }}">
     <div class="sheet">
       {{ if not (in .RelPermalink "/write/") }}
       {{ partial "header.html" . }}
@@ -19,7 +25,7 @@
   </div>
   {{ if and (not (in .RelPermalink "/write/")) (not (in .RelPermalink "/admin/")) }}
   <aside class="bgm" id="bgm" data-list="{{ "music-previews.json" | relURL }}">
-    <button type="button" class="bgm-toggle" aria-pressed="false" aria-label="轻声播放背景音乐">
+    <button type="button" class="bgm-toggle" aria-pressed="false" aria-label="轻声播放背景音乐" data-i18n-aria-zh="轻声播放背景音乐" data-i18n-aria-en="Play background music quietly">
       <span class="bgm-disc">
         <img class="bgm-cover" alt="" hidden>
         <span class="bgm-note" aria-hidden="true">♪</span>
@@ -31,11 +37,12 @@
     </div>
   </aside>
   {{ end }}
-  <script src="{{ "js/main.js" | relURL }}?v=2" defer></script>
+  <script src="{{ "js/i18n.js" | relURL }}?v=1" defer></script>
+  <script src="{{ "js/main.js" | relURL }}?v=5" defer></script>
   <script src="{{ "js/music.js" | relURL }}" defer></script>
-  <script src="{{ "js/guestbook.js" | relURL }}?v=2" defer></script>
+  <script src="{{ "js/guestbook.js" | relURL }}?v=3" defer></script>
   {{ if and (not (in .RelPermalink "/write/")) (not (in .RelPermalink "/admin/")) }}
-  <script src="{{ "js/bgm.js" | relURL }}" defer></script>
+  <script src="{{ "js/bgm.js" | relURL }}?v=2" defer></script>
   {{ end }}
   {{ block "scripts" . }}{{ end }}
 </body>

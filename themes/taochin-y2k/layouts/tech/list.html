@@ -1,7 +1,8 @@
 {{ define "main" }}
+{{ $titleEn := .Params.title_en | default .Title }}
 {{ if .Sections }}
 <header class="room-head">
-  <h1>{{ .Title }}</h1>
+  <h1>{{ partial "i18n.html" (dict "zh" .Title "en" $titleEn) }}</h1>
 </header>
 <ul class="tech-cards">
   {{ range .Sections }}
@@ -14,23 +15,28 @@
     {{ $covers := slice "images/photos/sea.jpg" "images/photos/city.jpg" "images/photos/window.jpg" "images/photos/night.jpg" }}
     {{ $cover = index $covers (mod (hash.FNV32a .Path) 4) }}
   {{ end }}
+  {{ $secEn := .Params.title_en | default .Title }}
   <li>
     <a class="tech-card" href="{{ .RelPermalink }}">
       <span class="tech-card-pic"><img src="{{ $cover | relURL | safeURL }}" alt="" loading="lazy"></span>
-      <span class="tech-card-title">{{ .Title }}</span>
+      <span class="tech-card-title">{{ partial "i18n.html" (dict "zh" .Title "en" $secEn) }}</span>
     </a>
   </li>
   {{ end }}
 </ul>
 {{ else }}
 {{ $items := sort .RegularPages "Date" "desc" }}
+{{ $n := len $items }}
 {{ $cover := "" }}
 {{ with .Params.cover }}{{ $cover = . }}{{ end }}
 {{ if not $cover }}
   {{ with .Resources.GetMatch "cover*" }}{{ $cover = .RelPermalink }}{{ end }}
 {{ end }}
 <header class="room-head release-head room-head-sideback">
-  {{ with .Parent }}<p class="room-back"><a href="{{ .RelPermalink }}">« {{ .Title }}</a></p>{{ end }}
+  {{ with .Parent }}
+  {{ $parentEn := .Params.title_en | default .Title }}
+  <p class="room-back"><a href="{{ .RelPermalink }}">« {{ partial "i18n.html" (dict "zh" .Title "en" $parentEn) }}</a></p>
+  {{ end }}
   <div class="release">
     <div class="release-cover">
       <span class="sleeve sleeve-lg{{ if not $cover }} is-empty{{ end }}">
@@ -38,28 +44,29 @@
       </span>
     </div>
     <div class="release-meta">
-      <h1>{{ $.Title }}</h1>
-      <p class="release-sub">{{ len $items }} 篇笔记</p>
+      <h1>{{ partial "i18n.html" (dict "zh" $.Title "en" $titleEn) }}</h1>
+      <p class="release-sub">{{ partial "i18n.html" (dict "zh" (printf "%d 篇笔记" $n) "en" (cond (eq $n 1) "1 note" (printf "%d notes" $n))) }}</p>
     </div>
   </div>
 </header>
 {{ if $items }}
 <ol class="track-list">
   {{ range $i, $item := $items }}
+  {{ $itemEn := $item.Params.title_en | default $item.Title }}
   <li class="track">
     <a class="track-static" href="{{ $item.RelPermalink }}">
       <span class="track-no">{{ add $i 1 }}</span>
       <span class="track-body">
-        <span class="track-title">{{ $item.Title }}</span>
+        <span class="track-title">{{ partial "i18n.html" (dict "zh" $item.Title "en" $itemEn) }}</span>
         <span class="track-artist">{{ $item.Date.Format "2006-01-02" }}</span>
       </span>
-      <span class="track-cue" aria-hidden="true">阅读</span>
+      <span class="track-cue" aria-hidden="true">{{ partial "i18n.html" (dict "zh" "阅读" "en" "Read") }}</span>
     </a>
   </li>
   {{ end }}
 </ol>
 {{ else }}
-<p class="empty">还没有内容。</p>
+<p class="empty">{{ partial "i18n.html" (dict "zh" "还没有内容。" "en" "Nothing here yet.") }}</p>
 {{ end }}
 {{ end }}
 {{ end }}

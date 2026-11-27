@@ -6,15 +6,15 @@
   (dict "src" ("images/photos/night.jpg" | relURL) "n" "04")
 }}
 <header class="room-head">
-  <h1>相册</h1>
+  <h1>{{ partial "i18n.html" (dict "zh" "相册" "en" "Photos") }}</h1>
 </header>
 <div class="album-page">
   <ul class="album-spread">
     {{ range $i, $p := $photos }}
     <li>
       <figure class="polaroid polaroid-lg" style="--tilt: {{ if eq (mod $i 2) 0 }}-1.4deg{{ else }}1.6deg{{ end }}">
-        <img src="{{ $p.src | safeURL }}" alt="试样照片" loading="lazy">
-        <figcaption>试样 {{ $p.n }}</figcaption>
+        <img src="{{ $p.src | safeURL }}" alt="试样照片" loading="lazy" data-i18n-alt-zh="试样照片" data-i18n-alt-en="Sample photo">
+        <figcaption>{{ partial "i18n.html" (dict "zh" (printf "试样 %s" $p.n) "en" (printf "Sample %s" $p.n)) }}</figcaption>
       </figure>
     </li>
     {{ end }}

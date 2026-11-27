@@ -27,8 +27,25 @@
   let tailFade = false;
   let userPaused = false;
 
-  function setNow(title, artist) {
-    if (nowEl) nowEl.textContent = title || "轻声播放";
+  function copy() {
+    const t = window.TaoChnI18n ? (zh, en) => TaoChnI18n.t(zh, en) : (zh) => zh;
+    return {
+      idle: t("轻声播放", "Quiet play"),
+      aria: t("轻声播放背景音乐", "Play background music quietly"),
+      pause: t("暂停", "Pause"),
+      resume: t("继续播放", "Resume"),
+      starting: t("正在开启…", "Starting…"),
+      fail: t("暂时没法播放", "Can't play right now"),
+      untitled: t("未命名", "Untitled"),
+      tap: t("点一下页面开始", "Click the page to start"),
+    };
+  }
+
+  let nowKind = "idle";
+
+  function setNow(title, artist, kind) {
+    nowKind = kind || (title ? "track" : "idle");
+    if (nowEl) nowEl.textContent = title || copy().idle;
     if (artistEl) {
       artistEl.textContent = artist || "";
       artistEl.hidden = !artist;
@@ -74,9 +91,10 @@
   function paint() {
     const playing = mode !== "idle" && !audio.paused;
     toggle.setAttribute("aria-pressed", playing ? "true" : "false");
-    let label = "轻声播放背景音乐";
-    if (playing) label = "暂停";
-    else if (mode !== "idle" && current) label = "继续播放";
+    const c = copy();
+    let label = c.aria;
+    if (playing) label = c.pause;
+    else if (mode !== "idle" && current) label = c.resume;
     toggle.setAttribute("aria-label", label);
     root.classList.toggle("is-on", enabled || playing);
     root.classList.toggle("is-playing", playing);
@@ -178,7 +196,7 @@
     userPaused = false;
     audio.volume = 0;
     if (!sameSrc(item.preview)) audio.src = item.preview;
-    setNow(item.title || "未命名", item.artist || "");
+    setNow(item.title || copy().untitled, item.artist || "", "track");
     setCover(coverOf(item));
     try {
       await audio.play();
@@ -186,7 +204,7 @@
       if (token !== switchToken) return;
       if (!asTrack) {
         mode = "idle";
-        setNow("点一下页面开始");
+        setNow(copy().tap, "", "tap");
         paint();
       }
       return;
@@ -211,7 +229,7 @@
     audio.pause();
     mode = "idle";
     current = null;
-    setNow("轻声播放");
+    setNow(copy().idle, "", "idle");
     paint();
   }
 
@@ -235,7 +253,7 @@
       else {
         mode = "idle";
         current = null;
-        setNow("轻声播放");
+        setNow(copy().idle, "", "idle");
         paint();
       }
       return;
@@ -244,7 +262,7 @@
     else {
       mode = "idle";
       current = null;
-      setNow("轻声播放");
+      setNow(copy().idle, "", "idle");
       paint();
     }
   });
@@ -395,8 +413,17 @@
   }, { passive: true });
   window.addEventListener("keydown", resumeIfNeeded, { passive: true });
 
+  function refreshLang() {
+    paint();
+    if (nowKind === "idle") setNow(copy().idle, "", "idle");
+    else if (nowKind === "starting") setNow(copy().starting, "", "starting");
+    else if (nowKind === "fail") setNow(copy().fail, "", "fail");
+    else if (nowKind === "tap") setNow(copy().tap, "", "tap");
+  }
+  document.addEventListener("taochin:lang", refreshLang);
+
   paint();
-  setNow(enabled ? "正在开启…" : "轻声播放");
+  setNow(enabled ? copy().starting : copy().idle, "", enabled ? "starting" : "idle");
 
   const listUrl = root.getAttribute("data-list");
   fetch(listUrl)
@@ -407,9 +434,9 @@
     .then((data) => {
       tracks = Array.isArray(data) ? data.filter((t) => t && t.preview) : [];
       if (enabled) playBgm();
-      else setNow("轻声播放");
+      else setNow(copy().idle, "", "idle");
     })
     .catch(() => {
-      setNow("暂时没法播放");
+      setNow(copy().fail, "", "fail");
     });
 })();

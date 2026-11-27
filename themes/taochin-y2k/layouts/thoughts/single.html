@@ -16,7 +16,7 @@
 {{ end }}
 {{ $feed = sort $feed "date" "desc" }}
 <header class="room-head">
-  <h1>想法</h1>
+  <h1>{{ partial "i18n.html" (dict "zh" "想法" "en" "Thoughts") }}</h1>
 </header>
 {{ if $feed }}
   <div class="board">
@@ -25,6 +25,6 @@
     {{ end }}
   </div>
 {{ else }}
-  <p class="empty">这里还没有想法。</p>
+  <p class="empty">{{ partial "i18n.html" (dict "zh" "这里还没有想法。" "en" "No thoughts here yet.") }}</p>
 {{ end }}
 {{ end }}

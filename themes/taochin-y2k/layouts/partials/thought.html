@@ -24,11 +24,11 @@
     {{ end }}
   {{ end }}
   <footer class="saying-foot">
-    <time datetime="{{ $p.date }}" title="上海时间">{{ $sh.Format "2006年01月02日 15:04" }}</time>
+    <time datetime="{{ $p.date }}" title="上海时间" data-i18n-title-zh="上海时间" data-i18n-title-en="Shanghai time"><span class="i18n-zh" lang="zh">{{ $sh.Format "2006年01月02日 15:04" }}</span><span class="i18n-en" lang="en">{{ $sh.Format "2006-01-02 15:04" }}</span></time>
     {{ if and (eq $p.source "x") $p.xUrl }}
-    <a href="{{ $p.xUrl }}" rel="noopener noreferrer">来自 X</a>
+    <a href="{{ $p.xUrl }}" rel="noopener noreferrer">{{ partial "i18n.html" (dict "zh" "来自 X" "en" "From X") }}</a>
     {{ else }}
-    <span>来自 {{ $.author }}</span>
+    <span>{{ partial "i18n.html" (dict "zh" (printf "来自 %s" $.author) "en" (printf "From %s" $.author)) }}</span>
     {{ end }}
   </footer>
 </article>

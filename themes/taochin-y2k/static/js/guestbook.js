@@ -5,16 +5,24 @@
 
   let form, list, errorEl, submitBtn;
   let current = []; // newest first
+  let lastError = null;
 
-  const stamp = new Intl.DateTimeFormat("zh-CN", {
-    timeZone: "Asia/Shanghai",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
+  function t(zh, en) {
+    return window.TaoChnI18n ? TaoChnI18n.t(zh, en) : zh;
+  }
+
+  function makeStamp() {
+    const en = window.TaoChnI18n && TaoChnI18n.get() === "en";
+    return new Intl.DateTimeFormat(en ? "en-CA" : "zh-CN", {
+      timeZone: "Asia/Shanghai",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+  }
 
   function workerUrl() {
     let base = DEFAULT_WORKER;
@@ -31,7 +39,7 @@
     const time = document.createElement("time");
     const at = new Date(entry.at);
     time.dateTime = entry.at;
-    time.textContent = isNaN(at) ? "" : stamp.format(at);
+    time.textContent = isNaN(at) ? "" : makeStamp().format(at);
     header.append(name, time);
     const body = document.createElement("p");
     body.textContent = entry.body;
@@ -60,10 +68,20 @@
     return out;
   }
 
-  function showError(text) {
+  function showError(text, kind) {
+    lastError = text ? (kind || null) : null;
     if (!errorEl) return;
     errorEl.textContent = text;
     errorEl.hidden = !text;
+  }
+
+  function paintError() {
+    if (!lastError) return;
+    if (lastError === "missing") {
+      showError(t("昵称和留言都要写哦。", "Please fill in both nickname and message."), "missing");
+    } else if (lastError && lastError.type === "send") {
+      showError(t("留言没有发出去：", "Couldn't send the message: ") + lastError.message, lastError);
+    }
   }
 
   async function load() {
@@ -84,7 +102,7 @@
     const name = String(data.get("name") || "").trim();
     const body = String(data.get("body") || "").trim();
     const website = String(data.get("website") || "");
-    if (!name || !body) { showError("昵称和留言都要写哦。"); return; }
+    if (!name || !body) { showError(t("昵称和留言都要写哦。", "Please fill in both nickname and message."), "missing"); return; }
     submitBtn.disabled = true;
     showError("");
     try {
@@ -100,7 +118,7 @@
       render(current);
       form.reset();
     } catch (e) {
-      showError("留言没有发出去：" + e.message);
+      showError(t("留言没有发出去：", "Couldn't send the message: ") + e.message, { type: "send", message: e.message });
     } finally {
       submitBtn.disabled = false;
     }
@@ -120,7 +138,16 @@
     load();
   }
 
+  function refreshLang() {
+    list = document.querySelector("[data-guestbook-list]");
+    errorEl = document.querySelector("[data-guestbook-error]");
+    if (!list) return;
+    if (current.length) render(current);
+    paintError();
+  }
+
   document.addEventListener("DOMContentLoaded", init);
   document.addEventListener("taochin:page", init);
+  document.addEventListener("taochin:lang", refreshLang);
   if (document.readyState !== "loading") init();
 })();

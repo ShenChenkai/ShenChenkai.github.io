@@ -1,85 +1,110 @@
 {{ define "main" }}
 <div class="admin-page">
-  <header class="admin-head">
-    <div>
-      <h1>后台</h1>
-      <p>主页介绍写在本机预览里，不会发布到线上。音乐和想法需要先连接 Worker，提交后大约 1 分钟会重建上线。手机发表请用 <a href="{{ "write/" | relURL }}">发表</a>。</p>
+  <div class="admin-login" id="admin-login">
+    <div class="admin-login-card">
+      <div class="admin-login-form">
+        <h1>后台</h1>
+        <form id="login-form" autocomplete="on">
+          <input type="hidden" id="worker-url" value="https://music-admin.shenck.workers.dev">
+          <label class="admin-field">
+            <span>用户名</span>
+            <input type="text" id="admin-user" name="username" placeholder="用户名" autocomplete="username" required>
+          </label>
+          <label class="admin-field">
+            <span>密码</span>
+            <input type="password" id="admin-pwd" name="password" placeholder="密码" autocomplete="current-password" required>
+          </label>
+          <label class="admin-check admin-login-remember">
+            <input type="checkbox" id="admin-remember" checked>
+            <span>在这台设备上记住</span>
+          </label>
+          <button class="admin-login-btn" id="btn-connect" type="submit">登录</button>
+          <p class="admin-login-error" id="login-error" hidden></p>
+        </form>
+      </div>
+      <div class="admin-login-visual">
+        <img src="{{ "images/photos/window.jpg" | relURL }}" alt="">
+      </div>
     </div>
-    <span class="admin-status" id="conn-status">未连接</span>
-  </header>
+  </div>
 
+  <div class="admin-app" id="admin-app" hidden>
+    <aside class="admin-sidebar">
+      <a class="admin-sidebar-brand" href="{{ "/" | relURL }}">Pages</a>
+      <nav class="admin-tabs" role="tablist" aria-label="后台分区">
+        <button type="button" role="tab" data-tab="about" aria-selected="true" aria-controls="pane-about" id="tab-about">主页</button>
+        <button type="button" role="tab" data-tab="music" aria-selected="false" aria-controls="pane-music" id="tab-music">音乐</button>
+        <button type="button" role="tab" data-tab="thoughts" aria-selected="false" aria-controls="pane-thoughts" id="tab-thoughts">想法</button>
+        <button type="button" role="tab" data-tab="guestbook" aria-selected="false" aria-controls="pane-guestbook" id="tab-guestbook">留言</button>
+        <button type="button" role="tab" data-tab="visits" aria-selected="false" aria-controls="pane-visits" id="tab-visits">访客</button>
+      </nav>
+      <span class="admin-status" id="conn-status" hidden>未连接</span>
+      <button class="admin-sidebar-logout" id="btn-logout" type="button">退出</button>
+    </aside>
 
-  <section class="admin-panel admin-about" id="box-about">
-    <div class="admin-row admin-row--head">
-      <h2>主页</h2>
-      <span class="admin-status" id="about-status">检测本地服务…</span>
-    </div>
-    <p class="admin-muted">保存到本机预览的 <code>data/about.json</code>。多写几段介绍、教育经历、项目或论文，首页会按现有版式自动往下排。不会提交到 GitHub 或线上站点。</p>
-    <div id="about-offline">
-      <p class="admin-muted">本地编辑服务还没开，现在不能改这些字段。</p>
-      <button class="nav-btn" id="btn-about-retry" type="button">重试连接</button>
-    </div>
-    <form id="about-form" hidden>
-      <div class="admin-detect-fields admin-about-id">
-        <label class="admin-field"><span>英文名</span><input type="text" id="ab-name-en"></label>
-        <label class="admin-field"><span>中文名</span><input type="text" id="ab-name-zh"></label>
-        <label class="admin-field"><span>学术邮箱</span><input type="email" id="ab-email"></label>
-        <label class="admin-field"><span>备用邮箱</span><input type="email" id="ab-email-alt"></label>
-        <label class="admin-field admin-field-span"><span>办公地点（中文）</span><input type="text" id="ab-loc-zh"></label>
-        <label class="admin-field admin-field-span"><span>办公地点（英文）</span><input type="text" id="ab-loc-en"></label>
-        <label class="admin-field admin-field-span"><span>照片路径或 URL（空着则显示 Photo not added yet.）</span><input type="text" id="ab-portrait" placeholder="/images/portrait.jpg"></label>
+    <div class="admin-main">
+      <p class="admin-notice" id="admin-notice" hidden></p>
+    <section class="admin-pane" id="pane-about" data-pane="about" role="tabpanel" aria-labelledby="tab-about">
+      <div class="admin-panel admin-about" id="box-about">
+        <div id="about-offline">
+          <p class="admin-offline-msg">本机编辑服务未开启。</p>
+          <button class="admin-btn-ghost" id="btn-about-retry" type="button">重试</button>
+        </div>
+        <span class="admin-status" id="about-status" hidden>检测本地服务…</span>
+        <form id="about-form" hidden>
+          <div class="admin-detect-fields admin-about-id">
+            <label class="admin-field"><span>英文名</span><input type="text" id="ab-name-en"></label>
+            <label class="admin-field"><span>中文名</span><input type="text" id="ab-name-zh"></label>
+            <label class="admin-field"><span>学术邮箱</span><input type="email" id="ab-email"></label>
+            <label class="admin-field"><span>备用邮箱</span><input type="email" id="ab-email-alt"></label>
+            <label class="admin-field admin-field-span"><span>办公地点（中文）</span><input type="text" id="ab-loc-zh"></label>
+            <label class="admin-field admin-field-span"><span>办公地点（英文）</span><input type="text" id="ab-loc-en"></label>
+            <label class="admin-field admin-field-span"><span>照片路径或 URL（空着则显示 Photo not added yet.）</span><input type="text" id="ab-portrait" placeholder="/images/portrait.jpg"></label>
+          </div>
+          <div class="admin-bio-fields">
+            <label class="admin-field">
+              <span>个人介绍（中文）</span>
+              <textarea id="ab-bio" rows="8" placeholder="分段请空一行。"></textarea>
+            </label>
+            <label class="admin-field">
+              <span>个人介绍（英文）</span>
+              <textarea id="ab-bio-en" rows="8" placeholder="分段请空一行。"></textarea>
+            </label>
+            <p class="admin-field-hint">第一段是身份介绍：目前首页不展示，但仍保存在数据里，可在此编辑。其后段落是排版试样（试样 / typography sample），请保持试样说明清楚。</p>
+          </div>
+          <label class="admin-check">
+            <input type="checkbox" id="ab-sample">
+            <span>论文仍是排版试样（首页会显示说明，不会写成正式发表列表）</span>
+          </label>
+
+          <div class="admin-row admin-row--head admin-subhead">
+            <h3>教育经历</h3>
+            <button class="admin-btn-ghost" id="btn-ab-edu" type="button">添加一条</button>
+          </div>
+          <div class="admin-repeat" id="about-edu"></div>
+
+          <div class="admin-row admin-row--head admin-subhead">
+            <h3>项目</h3>
+            <button class="admin-btn-ghost" id="btn-ab-project" type="button">添加一条</button>
+          </div>
+          <div class="admin-repeat" id="about-projects"></div>
+
+          <div class="admin-row admin-row--head admin-subhead">
+            <h3>论文</h3>
+            <button class="admin-btn-ghost" id="btn-ab-paper" type="button">添加一条</button>
+          </div>
+          <div class="admin-repeat" id="about-papers"></div>
+
+          <div class="admin-actions">
+            <button class="nav-btn nav-btn-submit" id="btn-about-save" type="submit">保存主页</button>
+          </div>
+        </form>
       </div>
-      <label class="admin-field">
-        <span>个人介绍</span>
-        <textarea id="ab-bio" rows="7" placeholder="分段请空一行。"></textarea>
-      </label>
-      <label class="admin-check">
-        <input type="checkbox" id="ab-sample">
-        <span>论文仍是排版试样（首页会显示说明，不会写成正式发表列表）</span>
-      </label>
+    </section>
 
-      <div class="admin-row admin-row--head admin-subhead">
-        <h3>教育经历</h3>
-        <button class="admin-btn-ghost" id="btn-ab-edu" type="button">添加一条</button>
-      </div>
-      <div class="admin-repeat" id="about-edu"></div>
-
-      <div class="admin-row admin-row--head admin-subhead">
-        <h3>项目</h3>
-        <button class="admin-btn-ghost" id="btn-ab-project" type="button">添加一条</button>
-      </div>
-      <div class="admin-repeat" id="about-projects"></div>
-
-      <div class="admin-row admin-row--head admin-subhead">
-        <h3>论文</h3>
-        <button class="admin-btn-ghost" id="btn-ab-paper" type="button">添加一条</button>
-      </div>
-      <div class="admin-repeat" id="about-papers"></div>
-
-      <div class="admin-actions">
-        <button class="nav-btn nav-btn-submit" id="btn-about-save" type="submit">保存主页</button>
-      </div>
-    </form>
-  </section>
-
-  <section class="admin-connect" id="box-connect">
-    <label class="admin-field admin-field-url">
-      <span>Worker 地址</span>
-      <input type="url" id="worker-url" value="https://music-admin.shenck.workers.dev" placeholder="https://music-admin.xxx.workers.dev" autocomplete="off">
-    </label>
-    <label class="admin-field admin-field-pwd">
-      <span>管理员密码</span>
-      <input type="password" id="admin-pwd" placeholder="输入密码" autocomplete="current-password">
-    </label>
-    <div class="admin-connect-go">
-      <button class="nav-btn is-on" id="btn-connect" type="button">连接</button>
-    </div>
-  </section>
-
-  <div class="admin-work" id="admin-work" hidden>
-    <div class="admin-grid">
-      <section class="admin-panel" id="box-add">
-        <h2>音乐</h2>
+    <section class="admin-pane" id="pane-music" data-pane="music" role="tabpanel" aria-labelledby="tab-music" hidden>
+      <div class="admin-panel admin-worker-body" id="box-add">
+        <h2>添加专辑</h2>
         <label class="admin-field">
           <span>音乐链接（Apple Music / QQ 音乐）</span>
           <div class="admin-inline">
@@ -92,24 +117,33 @@
           <div class="admin-detect-fields">
             <label class="admin-field"><span>标题 *</span><input type="text" id="f-title"></label>
             <label class="admin-field"><span>艺人</span><input type="text" id="f-artist"></label>
-            <label class="admin-field"><span>封面 URL</span><input type="url" id="f-cover"></label>
-            <label class="admin-field"><span>跳转链接</span><input type="url" id="f-link"></label>
+            <label class="admin-field admin-field-span"><span>封面 URL</span><input type="url" id="f-cover"></label>
+            <label class="admin-field admin-field-span"><span>跳转链接</span><input type="url" id="f-link"></label>
           </div>
         </div>
         <div class="admin-actions">
           <button class="nav-btn nav-btn-submit" id="btn-add" type="button">添加并发布</button>
         </div>
 
-        <div class="admin-row admin-row--head admin-subhead">
-          <h3>现有专辑</h3>
-          <button class="admin-btn-ghost" id="btn-reload" type="button">刷新</button>
+        <div class="admin-disclosure" id="album-disclosure">
+          <div class="admin-row admin-row--head admin-subhead">
+            <h3>现有专辑 <span id="album-count"></span></h3>
+            <div class="admin-toolbar">
+              <input type="search" id="album-filter" placeholder="搜索专辑…" hidden>
+              <button class="admin-btn-ghost" id="btn-reload" type="button">刷新</button>
+              <button class="admin-btn-ghost" id="btn-album-toggle" type="button" aria-expanded="false">展开</button>
+            </div>
+          </div>
+          <div class="admin-disclosure-body" id="album-body" hidden>
+            <ol class="admin-list" id="album-list"></ol>
+          </div>
         </div>
-        <ol class="admin-list" id="album-list"></ol>
-      </section>
+      </div>
+    </section>
 
-      <section class="admin-panel" id="box-thoughts">
+    <section class="admin-pane" id="pane-thoughts" data-pane="thoughts" role="tabpanel" aria-labelledby="tab-thoughts" hidden>
+      <div class="admin-panel admin-worker-body" id="box-thoughts">
         <h2>想法</h2>
-        <p class="admin-muted">写一条想法；也可以粘贴 X 帖子链接抓取正文。</p>
         <label class="admin-field">
           <span>标题（可选）</span>
           <input type="text" id="th-title" placeholder="有需要再写标题">
@@ -133,25 +167,63 @@
           <h3>现有想法</h3>
           <button class="admin-btn-ghost" id="btn-th-reload" type="button">刷新</button>
         </div>
-        <ol class="admin-list" id="thought-list"></ol>
-      </section>
+        <div class="admin-scroll-list">
+          <ol class="admin-list" id="thought-list"></ol>
+        </div>
+      </div>
+    </section>
 
-      <section class="admin-panel" id="box-guestbook">
+    <section class="admin-pane" id="pane-guestbook" data-pane="guestbook" role="tabpanel" aria-labelledby="tab-guestbook" hidden>
+      <div class="admin-panel admin-worker-body" id="box-guestbook">
         <h2>留言</h2>
-        <p class="admin-muted">访客留言存在仓库 data/guestbook.json，公开可见。删除后约 1 分钟从页面上消失。</p>
         <div class="admin-row admin-row--head admin-subhead">
           <h3>现有留言</h3>
           <button class="admin-btn-ghost" id="btn-gb-reload" type="button">刷新</button>
         </div>
-        <ol class="admin-list" id="gb-list"></ol>
-      </section>
+        <div class="admin-scroll-list">
+          <ol class="admin-list" id="gb-list"></ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="admin-pane" id="pane-visits" data-pane="visits" role="tabpanel" aria-labelledby="tab-visits" hidden>
+      <div class="admin-panel" id="box-visits">
+        <h2>访客</h2>
+        <p class="admin-muted">本机预览访问记录，仅包含普通访问日志中会有的信息（IP、路径、时间与次数）。只在登录后可见，不会出现在前台。生产环境日后可由 Worker 的 <code>/api/visits</code> 接管，目前请确认本机 1316 端口已打开。</p>
+        <div class="admin-row admin-row--head admin-subhead">
+          <h3>按 IP 汇总</h3>
+          <button class="admin-btn-ghost" id="btn-visits-reload" type="button">刷新</button>
+        </div>
+        <p class="admin-visits-summary" id="visits-summary">总访问 0</p>
+        <p class="admin-offline-msg" id="visits-offline" hidden>本机记录服务未开启。请确认 1316 端口已打开后刷新。</p>
+        <div class="admin-scroll-list">
+          <table class="admin-visits-table" id="visits-by-ip">
+            <thead>
+              <tr><th>IP</th><th>次数</th><th>首次</th><th>最近</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="admin-row admin-row--head admin-subhead">
+          <h3>最近访问</h3>
+        </div>
+        <div class="admin-scroll-list">
+          <table class="admin-visits-table" id="visits-recent">
+            <thead>
+              <tr><th>时间</th><th>IP</th><th>路径</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <pre class="admin-log" id="admin-log" hidden></pre>
     </div>
   </div>
-
-  <pre class="admin-log" id="admin-log" aria-live="polite"></pre>
 </div>
 {{ end }}
 
 {{ define "scripts" }}
-<script src="{{ "js/admin.js" | relURL }}" defer></script>
+<script src="{{ "js/admin.js" | relURL }}?v=3" defer></script>
 {{ end }}

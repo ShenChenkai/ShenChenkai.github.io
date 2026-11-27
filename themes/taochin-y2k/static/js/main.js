@@ -1,19 +1,31 @@
 (() => {
-  let counted = false;
+  // Preview visitor log (IP/path/time are recorded by the local 1316 writer,
+  // not shown on the public page). Later a Worker can take over the same
+  // /api/visits path — override with localStorage taochin_visits_url if needed.
+  const DEFAULT_VISITS = "http://127.0.0.1:1316/api/visits";
+  let lastVisitKey = "";
+
+  function visitsUrl() {
+    try { return localStorage.getItem("taochin_visits_url") || DEFAULT_VISITS; }
+    catch { return DEFAULT_VISITS; }
+  }
+
+  function recordVisit() {
+    const path = location.pathname || "/";
+    const bare = path.replace(/\/+$/, "") || "/";
+    if (bare === "/admin" || bare === "/write" || bare.startsWith("/admin/") || bare.startsWith("/write/")) return;
+    const key = path + "@" + Math.floor(Date.now() / 800);
+    if (key === lastVisitKey) return;
+    lastVisitKey = key;
+    fetch(visitsUrl(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path }),
+    }).catch(() => {});
+  }
 
   function init() {
-    const hits = document.querySelector("[data-local-hits]");
-    if (hits && !counted) {
-      counted = true;
-      const key = "taochin-local-hits";
-      const n = Number(localStorage.getItem(key) || 0) + 1;
-      localStorage.setItem(key, String(n));
-      hits.textContent = "Visits " + n;
-    } else if (hits && counted) {
-      const key = "taochin-local-hits";
-      const n = Number(localStorage.getItem(key) || 0);
-      hits.textContent = "Visits " + n;
-    }
+    recordVisit();
 
     document.querySelectorAll(".sleeve img, .corner-row img").forEach((img) => {
       if (img.dataset.bound === "1") return;

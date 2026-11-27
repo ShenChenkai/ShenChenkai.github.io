@@ -1,8 +1,12 @@
 {{ define "main" }}
+{{ $titleEn := .Params.title_en | default .Title }}
 <article class="tech-post">
   <header class="room-head room-head-sideback">
-    {{ with .Parent }}<p class="room-back"><a href="{{ .RelPermalink }}">« {{ .Title }}</a></p>{{ end }}
-    <h1>{{ .Title }}</h1>
+    {{ with .Parent }}
+    {{ $parentEn := .Params.title_en | default .Title }}
+    <p class="room-back"><a href="{{ .RelPermalink }}">« {{ partial "i18n.html" (dict "zh" .Title "en" $parentEn) }}</a></p>
+    {{ end }}
+    <h1>{{ partial "i18n.html" (dict "zh" .Title "en" $titleEn) }}</h1>
     <time>{{ .Date.Format "2006-01-02" }}</time>
   </header>
   <div class="prose">{{ .Content }}</div>

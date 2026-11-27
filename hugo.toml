@@ -1,11 +1,10 @@
 baseURL = "https://ShenChenkai.github.io/"
 languageCode = "zh-CN"
-title = "TaoChn"
+title = "Welcome to My Page"
 theme = "taochin-y2k"
 enableEmoji = true
 
 [params]
-  tagline = "Music saves the world"
   author = "Chenkai"
 
 [menu]

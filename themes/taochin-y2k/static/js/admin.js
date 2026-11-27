@@ -1,23 +1,125 @@
 (function () {
   const $ = (id) => document.getElementById(id);
+  const tabs = Array.from(document.querySelectorAll(".admin-tabs [data-tab]"));
+  const panes = Array.from(document.querySelectorAll(".admin-pane[data-pane]"));
+
+  function showTab(id, push) {
+    const known = panes.some((p) => p.dataset.pane === id);
+    if (!known) id = "about";
+    tabs.forEach((t) => t.setAttribute("aria-selected", t.dataset.tab === id ? "true" : "false"));
+    panes.forEach((p) => { p.hidden = p.dataset.pane !== id; });
+    if (push) history.replaceState(null, "", "#" + id);
+    if (id === "visits" && window.AdminVisits && typeof window.AdminVisits.load === "function") {
+      window.AdminVisits.load();
+    }
+  }
+
+  tabs.forEach((t) => t.addEventListener("click", () => showTab(t.dataset.tab, true)));
+  document.querySelectorAll("[data-open-tab]").forEach((el) => {
+    el.addEventListener("click", () => showTab(el.dataset.openTab, true));
+  });
+
+  showTab((location.hash || "").replace(/^#/, ""), false);
+  window.addEventListener("hashchange", () => {
+    showTab((location.hash || "").replace(/^#/, ""), false);
+  });
+
+  const albumBody = $("album-body");
+  const albumToggle = $("btn-album-toggle");
+  const albumFilter = $("album-filter");
+
+  function setAlbumOpen(open) {
+    if (!albumBody || !albumToggle) return;
+    albumBody.hidden = !open;
+    albumToggle.textContent = open ? "收起" : "展开";
+    albumToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    if (albumFilter) albumFilter.hidden = !open;
+  }
+
+  function filterAlbums() {
+    const q = ((albumFilter && albumFilter.value) || "").trim().toLowerCase();
+    document.querySelectorAll("#album-list .admin-list-item").forEach((li) => {
+      const text = (li.querySelector("span")?.textContent || "").toLowerCase();
+      li.hidden = !!(q && !text.includes(q));
+    });
+  }
+
+  setAlbumOpen(false);
+  if (albumToggle) albumToggle.addEventListener("click", () => setAlbumOpen(albumBody.hidden));
+  if (albumFilter) albumFilter.addEventListener("input", filterAlbums);
+
+  window.AdminUI = {
+    showTab,
+    setAlbumOpen,
+    setAlbumCount(n) {
+      const el = $("album-count");
+      if (el) el.textContent = n ? "（" + n + "）" : "";
+    },
+    enterApp() {
+      document.body.classList.remove("is-admin-login");
+      const login = $("admin-login");
+      const app = $("admin-app");
+      if (login) login.hidden = true;
+      if (app) app.hidden = false;
+      if (window.AdminAbout && typeof window.AdminAbout.connect === "function") {
+        window.AdminAbout.connect();
+      }
+    },
+    leaveApp() {
+      document.body.classList.add("is-admin-login");
+      const login = $("admin-login");
+      const app = $("admin-app");
+      if (login) login.hidden = false;
+      if (app) app.hidden = true;
+      const err = $("login-error");
+      if (err) { err.hidden = true; err.textContent = ""; }
+    },
+  };
+})();
+
+(function () {
+  const $ = (id) => document.getElementById(id);
   const logEl = $("admin-log");
   const URL_KEY = "music_worker_url";
   const PWD_KEY = "music_admin_pwd";
+  const USER_KEY = "music_admin_user";
   const DEFAULT_WORKER = "https://music-admin.shenck.workers.dev";
 
+  function notice(msg, kind) {
+    const el = $("admin-notice");
+    if (!el) return;
+    if (!msg) { el.hidden = true; el.textContent = ""; return; }
+    el.textContent = msg;
+    el.hidden = false;
+    el.style.color = kind === "error" ? "#b42318" : "var(--muted)";
+  }
+
   function log(msg, kind) {
-    const t = new Date().toLocaleTimeString();
-    logEl.textContent += "[" + t + "] " + (kind ? kind.toUpperCase() + ": " : "") + msg + "\n";
-    logEl.scrollTop = logEl.scrollHeight;
+    if (logEl) {
+      const t = new Date().toLocaleTimeString();
+      logEl.textContent += "[" + t + "] " + (kind ? kind.toUpperCase() + ": " : "") + msg + "\n";
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+    if (kind === "error") notice(msg, "error");
   }
 
   function workerUrl() { return ($("worker-url").value || "").trim().replace(/\/+$/, ""); }
   function password() { return ($("admin-pwd").value || "").trim(); }
+  function username() { return ($("admin-user").value || "").trim(); }
+  function rememberOn() { const box = $("admin-remember"); return !box || box.checked; }
+
+  function showLoginError(msg) {
+    const err = $("login-error");
+    if (!err) return;
+    err.textContent = msg || "登录失败。";
+    err.hidden = false;
+  }
 
   (function restore() {
-    $("worker-url").value = localStorage.getItem(URL_KEY) || DEFAULT_WORKER;
+    if ($("worker-url")) $("worker-url").value = localStorage.getItem(URL_KEY) || DEFAULT_WORKER;
+    if ($("admin-user")) $("admin-user").value = localStorage.getItem(USER_KEY) || "";
     const p = sessionStorage.getItem(PWD_KEY);
-    if (p) $("admin-pwd").value = p;
+    if (p && $("admin-pwd")) $("admin-pwd").value = p;
   })();
 
   async function api(path, method, payload) {
@@ -36,23 +138,49 @@
     return data;
   }
 
-  async function connect() {
+  async function connect(event) {
+    if (event && event.preventDefault) event.preventDefault();
+    const err = $("login-error");
+    if (err) { err.hidden = true; err.textContent = ""; }
+    if (!username()) { showLoginError("请输入用户名。"); return; }
+    if (!password()) { showLoginError("请输入密码。"); return; }
+    const btn = $("btn-connect");
     try {
-      $("conn-status").textContent = "连接中…";
+      if (btn) btn.disabled = true;
       await api("/api/login", "POST", {});
       localStorage.setItem(URL_KEY, workerUrl());
-      sessionStorage.setItem(PWD_KEY, password());
-      $("conn-status").textContent = "已连接";
-      $("conn-status").classList.add("ok");
-      $("admin-work").hidden = false;
-      log("连接成功。");
+      localStorage.setItem(USER_KEY, username());
+      if (rememberOn()) sessionStorage.setItem(PWD_KEY, password());
+      else sessionStorage.removeItem(PWD_KEY);
+      if ($("conn-status")) {
+        $("conn-status").textContent = "已登录";
+        $("conn-status").classList.add("ok");
+      }
+      if (window.AdminUI) window.AdminUI.enterApp();
+      notice("");
+      log("登录成功。");
       reload();
       reloadThoughts();
+      reloadGuestbook();
+      if (window.AdminVisits && typeof window.AdminVisits.load === "function") {
+        window.AdminVisits.load();
+      }
     } catch (e) {
-      $("conn-status").textContent = e.message;
-      $("conn-status").classList.remove("ok");
+      showLoginError(e.message || "登录失败。");
       log(e.message, "error");
+    } finally {
+      if (btn) btn.disabled = false;
     }
+  }
+
+  function logout() {
+    sessionStorage.removeItem(PWD_KEY);
+    if ($("admin-pwd")) $("admin-pwd").value = "";
+    if ($("conn-status")) {
+      $("conn-status").textContent = "未连接";
+      $("conn-status").classList.remove("ok");
+    }
+    if (window.AdminUI) window.AdminUI.leaveApp();
   }
 
   async function resolve() {
@@ -94,6 +222,7 @@
       ["f-url", "f-title", "f-artist", "f-cover", "f-link"].forEach((id) => ($(id).value = ""));
       updateCover();
       renderList(albums);
+      if (window.AdminUI) window.AdminUI.setAlbumOpen(true);
     } catch (e) {
       log("添加失败：" + e.message, "error");
     }
@@ -123,6 +252,9 @@
   function renderList(albums) {
     const list = $("album-list");
     list.innerHTML = "";
+    if (window.AdminUI) window.AdminUI.setAlbumCount(albums ? albums.length : 0);
+    const filter = $("album-filter");
+    if (filter) filter.value = "";
     if (!albums || !albums.length) { list.innerHTML = '<li class="admin-muted">还没有专辑。</li>'; return; }
     albums.forEach((a, i) => {
       const li = document.createElement("li");
@@ -265,7 +397,12 @@
     });
   }
 
-  $("btn-connect").addEventListener("click", connect);
+  if ($("login-form")) $("login-form").addEventListener("submit", connect);
+  else if ($("btn-connect")) $("btn-connect").addEventListener("click", connect);
+  if ($("btn-logout")) $("btn-logout").addEventListener("click", logout);
+  if (sessionStorage.getItem(PWD_KEY) && password() && username()) {
+    connect();
+  }
   $("btn-resolve").addEventListener("click", resolve);
   $("btn-add").addEventListener("click", addAlbum);
   $("btn-reload").addEventListener("click", reload);
@@ -280,24 +417,20 @@
 (function () {
   const $ = (id) => document.getElementById(id);
   const ABOUT_API = "http://127.0.0.1:1316";
-  const EDU_FIELDS = ["org", "detail", "when"];
-  const PROJECT_FIELDS = ["author", "title", "subtitle", "source", "when", "url", "note"];
-  const PAPER_FIELDS = ["author", "title", "source", "when", "url"];
+  const EDU_FIELDS = ["org_zh", "org", "detail_zh", "detail", "when_zh", "when"];
+  const LINE_FIELDS = ["citation"];
   const LABELS = {
-    org: "学校 / 机构",
-    detail: "说明（学院、学位等）",
-    when: "时间",
-    author: "作者",
-    title: "标题",
-    subtitle: "副标题",
-    source: "来源",
-    url: "链接",
-    note: "备注",
+    org_zh: "学校 / 机构（中文）",
+    org: "学校 / 机构（英文）",
+    detail_zh: "说明（学院、学位等）（中文）",
+    detail: "说明（学院、学位等）（英文）",
+    when_zh: "时间（中文）",
+    when: "时间（英文）",
   };
   const KINDS = {
     edu: { fields: EDU_FIELDS, label: "经历", box: "about-edu" },
-    project: { fields: PROJECT_FIELDS, label: "项目", box: "about-projects" },
-    paper: { fields: PAPER_FIELDS, label: "论文", box: "about-papers" },
+    project: { fields: LINE_FIELDS, label: "项目", box: "about-projects" },
+    paper: { fields: LINE_FIELDS, label: "论文", box: "about-papers" },
   };
 
   function log(msg, kind) {
@@ -311,8 +444,10 @@
   function setStatus(text, ok) {
     const el = $("about-status");
     if (!el) return;
-    el.textContent = text;
+    el.textContent = text || "";
     el.classList.toggle("ok", !!ok);
+    const quiet = !text || text === "检测本地服务…" || text === "已连接本机预览";
+    el.hidden = quiet;
   }
 
   async function aboutApi(path, method, payload) {
@@ -329,13 +464,190 @@
   function relabel(box, kind) {
     const meta = KINDS[kind];
     Array.from(box.children).forEach((item, i) => {
-      const title = item.querySelector(".admin-repeat-head strong");
+      const title = item.querySelector(".admin-repeat-head strong, .admin-line-index");
       if (title) title.textContent = meta.label + " " + (i + 1);
     });
   }
 
-  function addItem(kind, data) {
+  function closeLineMenus(except) {
+    document.querySelectorAll(".admin-line-menu").forEach((m) => {
+      if (m !== except) {
+        m.hidden = true;
+        m.classList.remove("is-sorting");
+        const btn = m.closest(".admin-repeat-item")?.querySelector(".admin-line-more");
+        if (btn) btn.setAttribute("aria-expanded", "false");
+      }
+    });
+  }
+
+  function formatCitation(row) {
+    if (!row) return "";
+    if ((row.citation || "").trim()) return row.citation.trim();
+    const title = [row.title, row.subtitle].filter((s) => (s || "").trim()).map((s) => s.trim()).join(": ");
+    const parts = [];
+    if ((row.author || "").trim()) parts.push(row.author.trim() + ",");
+    if (title) parts.push("“" + title + ",”");
+    const mid = [row.source, row.when].map((s) => (s || "").trim()).filter(Boolean).join(", ");
+    if (mid) parts.push(mid + ".");
+    let s = parts.join(" ");
+    if (s && !s.endsWith(".")) s += ".";
+    if ((row.url || "").trim()) s += " [Online]. Available: " + row.url.trim();
+    if ((row.note || "").trim()) s += " " + row.note.trim().replace(/\.+$/, "") + ".";
+    return s.replace(/\s+/g, " ").trim();
+  }
+
+  const ICO = {
+    edit: '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M11.7 2.3a1 1 0 0 1 1.4 0l.6.6a1 1 0 0 1 0 1.4L6.4 11.6 3 12.7l1.1-3.4 7.6-7zM3 13.5h10v1H3z"/></svg>',
+    sort: '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1.5 11.5 6h-7L8 1.5zm0 13L4.5 10h7L8 14.5z"/></svg>',
+    del: '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M6 2h4l.5 1H14v1.5H2V3h3.5L6 2zm1 4v6H6V6h1zm3 0v6H9V6h1zM3.5 5.5h9l-.7 8.2A1.5 1.5 0 0 1 10.3 15H5.7a1.5 1.5 0 0 1-1.5-1.3L3.5 5.5z"/></svg>',
+    up: '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 3 3.5 8.5h3V13h3V8.5h3z"/></svg>',
+    down: '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 13 12.5 7.5h-3V3H6.5v4.5h-3z"/></svg>',
+  };
+
+  function setLineText(wrap, value) {
+    const text = wrap.querySelector(".admin-line-text");
+    const hidden = wrap.querySelector('[data-field="citation"]');
+    const area = wrap.querySelector(".admin-line-editor textarea");
+    if (hidden) hidden.value = value;
+    if (area && area !== document.activeElement) area.value = value;
+    if (text) {
+      text.textContent = value || "尚未填写";
+      text.classList.toggle("is-empty", !value);
+    }
+  }
+
+  function setLineEditing(wrap, on) {
+    wrap.classList.toggle("is-editing", !!on);
+    const area = wrap.querySelector(".admin-line-editor textarea");
+    if (on && area) {
+      area.value = wrap.querySelector('[data-field="citation"]')?.value || "";
+      area.focus();
+      area.setSelectionRange(area.value.length, area.value.length);
+    }
+  }
+
+  function moveLine(wrap, dir) {
+    const sib = dir < 0 ? wrap.previousElementSibling : wrap.nextElementSibling;
+    if (!sib) return;
+    if (dir < 0) wrap.parentElement.insertBefore(wrap, sib);
+    else wrap.parentElement.insertBefore(sib, wrap);
+    relabel(wrap.parentElement, wrap.dataset.kind);
+  }
+
+  function addLineItem(kind, data, startEditing) {
     const meta = KINDS[kind];
+    const box = $(meta.box);
+    const wrap = document.createElement("div");
+    wrap.className = "admin-repeat-item is-line";
+    wrap.dataset.kind = kind;
+
+    const hidden = document.createElement("input");
+    hidden.type = "hidden";
+    hidden.dataset.field = "citation";
+    hidden.value = formatCitation(data);
+
+    const line = document.createElement("div");
+    line.className = "admin-line";
+
+    const index = document.createElement("span");
+    index.className = "admin-line-index";
+
+    const text = document.createElement("p");
+    text.className = "admin-line-text";
+
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "admin-line-more";
+    more.setAttribute("aria-haspopup", "menu");
+    more.setAttribute("aria-expanded", "false");
+    more.setAttribute("aria-label", "更多");
+    more.innerHTML = '<span aria-hidden="true">⋯</span>';
+
+    const menu = document.createElement("div");
+    menu.className = "admin-line-menu";
+    menu.hidden = true;
+    menu.setAttribute("role", "menu");
+
+    function itemBtn(label, icon, className) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("role", "menuitem");
+      b.className = "admin-line-action" + (className ? " " + className : "");
+      b.innerHTML = (icon || "") + "<span>" + label + "</span>";
+      return b;
+    }
+
+    const btnEdit = itemBtn("修改", ICO.edit);
+    const btnSort = itemBtn("排序", ICO.sort, "admin-line-sort");
+    const sub = document.createElement("div");
+    sub.className = "admin-line-sub";
+    const btnUp = itemBtn("上移", ICO.up);
+    const btnDown = itemBtn("下移", ICO.down);
+    sub.append(btnUp, btnDown);
+    const btnDel = itemBtn("删除", ICO.del, "is-danger");
+    menu.append(btnEdit, btnSort, sub, btnDel);
+
+    more.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const open = menu.hidden;
+      closeLineMenus(menu);
+      menu.hidden = !open;
+      menu.classList.remove("is-sorting");
+      more.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) {
+        btnUp.disabled = !wrap.previousElementSibling;
+        btnDown.disabled = !wrap.nextElementSibling;
+      }
+    });
+    menu.addEventListener("click", (e) => e.stopPropagation());
+
+    btnEdit.addEventListener("click", () => {
+      closeLineMenus();
+      setLineEditing(wrap, true);
+    });
+    btnSort.addEventListener("click", () => {
+      menu.classList.toggle("is-sorting");
+      btnUp.disabled = !wrap.previousElementSibling;
+      btnDown.disabled = !wrap.nextElementSibling;
+    });
+    btnUp.addEventListener("click", () => { moveLine(wrap, -1); closeLineMenus(); });
+    btnDown.addEventListener("click", () => { moveLine(wrap, 1); closeLineMenus(); });
+    btnDel.addEventListener("click", () => {
+      closeLineMenus();
+      wrap.remove();
+      relabel(box, kind);
+    });
+
+    const editor = document.createElement("div");
+    editor.className = "admin-line-editor";
+    const area = document.createElement("textarea");
+    area.rows = 2;
+    area.placeholder = "按引用格式填写一行…";
+    area.value = hidden.value;
+    const done = document.createElement("button");
+    done.type = "button";
+    done.className = "admin-btn-ghost";
+    done.textContent = "完成";
+    done.addEventListener("click", () => {
+      setLineText(wrap, area.value.trim());
+      setLineEditing(wrap, false);
+    });
+    editor.append(area, done);
+
+    line.append(index, text, more, menu);
+    wrap.append(hidden, line, editor);
+    box.append(wrap);
+    setLineText(wrap, hidden.value);
+    relabel(box, kind);
+    if (startEditing || !hidden.value) setLineEditing(wrap, true);
+  }
+
+  function addItem(kind, data, startEditing) {
+    const meta = KINDS[kind];
+    if (meta.fields[0] === "citation") {
+      addLineItem(kind, data, startEditing);
+      return;
+    }
     const box = $(meta.box);
     const wrap = document.createElement("div");
     wrap.className = "admin-repeat-item";
@@ -359,19 +671,15 @@
     meta.fields.forEach((name) => {
       const label = document.createElement("label");
       label.className = "admin-field";
-      if (name === "title" || name === "subtitle" || name === "url" || name === "note" || name === "org") {
-        label.classList.add("admin-field-span");
-      }
       const span = document.createElement("span");
       span.textContent = LABELS[name] || name;
       const input = document.createElement("input");
-      input.type = name === "url" ? "url" : "text";
+      input.type = "text";
       input.dataset.field = name;
       input.value = (data && data[name]) || "";
       label.append(span, input);
       grid.append(label);
     });
-
     wrap.append(head, grid);
     box.append(wrap);
     relabel(box, kind);
@@ -380,7 +688,9 @@
   function fillList(kind, rows) {
     const box = $(KINDS[kind].box);
     box.innerHTML = "";
-    (rows && rows.length ? rows : [{}]).forEach((row) => addItem(kind, row));
+    const meta = KINDS[kind];
+    const list = rows && rows.length ? rows : (meta.fields[0] === "citation" ? [] : [{}]);
+    list.forEach((row) => addItem(kind, row, false));
   }
 
   function collectList(kind) {
@@ -403,6 +713,7 @@
     $("ab-loc-en").value = about.location_en || "";
     $("ab-portrait").value = about.portrait || "";
     $("ab-bio").value = about.bio || "";
+    if ($("ab-bio-en")) $("ab-bio-en").value = about.bio_en || "";
     $("ab-sample").checked = !!about.sample;
     fillList("edu", about.education);
     fillList("project", about.projects);
@@ -419,6 +730,7 @@
       location_en: ($("ab-loc-en").value || "").trim(),
       portrait: ($("ab-portrait").value || "").trim(),
       bio: ($("ab-bio").value || "").replace(/\r\n/g, "\n"),
+      bio_en: (($("ab-bio-en") && $("ab-bio-en").value) || "").replace(/\r\n/g, "\n"),
       sample: $("ab-sample").checked,
       education: collectList("edu"),
       projects: collectList("project"),
@@ -448,21 +760,117 @@
     const about = readForm();
     if (!about.name_en && !about.name_zh) {
       log("请至少填写一个名字。", "error");
+      setStatus("请至少填写一个名字。", false);
       return;
     }
     try {
       await aboutApi("/api/about", "POST", { about });
       log("主页已保存到本机预览。刷新首页即可看到。");
       setStatus("已保存", true);
+      const notice = $("admin-notice");
+      if (notice) { notice.hidden = true; notice.textContent = ""; }
     } catch (e) {
       log("保存失败：" + e.message, "error");
+      setStatus("保存失败", false);
     }
   }
 
   $("btn-ab-edu").addEventListener("click", () => addItem("edu", {}));
-  $("btn-ab-project").addEventListener("click", () => addItem("project", {}));
-  $("btn-ab-paper").addEventListener("click", () => addItem("paper", {}));
+  $("btn-ab-project").addEventListener("click", () => addItem("project", {}, true));
+  $("btn-ab-paper").addEventListener("click", () => addItem("paper", {}, true));
+  document.addEventListener("click", () => closeLineMenus());
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeLineMenus();
+  });
   $("btn-about-retry").addEventListener("click", connectAbout);
   $("about-form").addEventListener("submit", saveAbout);
+  window.AdminAbout = { connect: connectAbout };
   connectAbout();
+})();
+
+(function () {
+  const $ = (id) => document.getElementById(id);
+  // Preview writer. Later: point taochin_visits_url at the Worker /api/visits.
+  const DEFAULT_API = "http://127.0.0.1:1316/api/visits";
+
+  function apiUrl() {
+    try { return localStorage.getItem("taochin_visits_url") || DEFAULT_API; }
+    catch { return DEFAULT_API; }
+  }
+
+  function fmt(ts) {
+    if (!ts) return "—";
+    const d = new Date(ts);
+    if (isNaN(d)) return ts;
+    const parts = new Intl.DateTimeFormat("zh-CN", {
+      timeZone: "Asia/Shanghai",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+    }).formatToParts(d);
+    const get = (t) => (parts.find((p) => p.type === t) || {}).value || "";
+    return get("year") + "-" + get("month") + "-" + get("day") + " " + get("hour") + ":" + get("minute") + ":" + get("second");
+  }
+
+  function fillTable(table, rows, cols) {
+    const body = table && table.tBodies[0];
+    if (!body) return;
+    body.replaceChildren();
+    if (!rows.length) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = cols;
+      td.className = "admin-muted";
+      td.textContent = "还没有记录。";
+      tr.append(td);
+      body.append(tr);
+      return;
+    }
+    rows.forEach((row) => body.append(row));
+  }
+
+  function cell(text) {
+    const td = document.createElement("td");
+    td.textContent = text;
+    return td;
+  }
+
+  async function load() {
+    const offline = $("visits-offline");
+    const summary = $("visits-summary");
+    try {
+      const res = await fetch(apiUrl(), { headers: { "Accept": "application/json" } });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+      if (offline) offline.hidden = true;
+      if (summary) summary.textContent = "总访问 " + (data.total || 0);
+      const byIp = Array.isArray(data.by_ip) ? data.by_ip : [];
+      const recent = Array.isArray(data.recent) ? data.recent : [];
+      fillTable($("visits-by-ip"), byIp.map((row) => {
+        const tr = document.createElement("tr");
+        tr.append(cell(row.ip || "—"), cell(String(row.count || 0)), cell(fmt(row.first)), cell(fmt(row.last)));
+        return tr;
+      }), 4);
+      fillTable($("visits-recent"), recent.map((row) => {
+        const tr = document.createElement("tr");
+        tr.append(cell(fmt(row.at)), cell(row.ip || "—"), cell(row.path || "—"));
+        return tr;
+      }), 3);
+    } catch (e) {
+      if (offline) {
+        offline.hidden = false;
+        offline.textContent = "本机记录服务未开启或暂时连不上（" + e.message + "）。请确认 1316 端口已打开后刷新。";
+      }
+      if (summary) summary.textContent = "总访问 —";
+      fillTable($("visits-by-ip"), [], 4);
+      fillTable($("visits-recent"), [], 3);
+    }
+  }
+
+  if ($("btn-visits-reload")) $("btn-visits-reload").addEventListener("click", load);
+  window.AdminVisits = { load };
 })();

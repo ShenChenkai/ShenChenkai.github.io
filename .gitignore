@@ -21,3 +21,6 @@ figma-brand-package.zip
 
 # Local preview screenshots
 .y2k-preview-shots/
+
+# Local preview visitor log (not for GitHub)
+data/visits.json

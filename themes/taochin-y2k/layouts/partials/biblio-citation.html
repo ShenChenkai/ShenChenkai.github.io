@@ -1,0 +1,6 @@
+{{- $text := . | htmlEscape -}}
+{{- range $url := findRE `https?://[^\s<&]+` $text -}}
+  {{- $label := $url | replaceRE `/` `/<wbr>` -}}
+  {{- $text = replace $text $url (printf `<a class="biblio-url" href="%s" rel="noopener noreferrer">%s</a>` $url $label) -}}
+{{- end -}}
+{{- $text | safeHTML -}}
