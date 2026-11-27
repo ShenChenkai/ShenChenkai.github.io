@@ -1,13 +1,19 @@
 (() => {
-  // Preview visitor log (IP/path/time are recorded by the local 1316 writer,
-  // not shown on the public page). Later a Worker can take over the same
-  // /api/visits path — override with localStorage taochin_visits_url if needed.
-  const DEFAULT_VISITS = "http://127.0.0.1:1316/api/visits";
+  // Visitor log: local preview uses the 1316 writer; the live site uses the
+  // production Worker. Override with localStorage taochin_visits_url if needed.
+  const LOCAL_VISITS = "http://127.0.0.1:1316/api/visits";
+  const WORKER_VISITS = "https://music-admin.shenck.workers.dev/api/visits";
   let lastVisitKey = "";
 
+  function defaultVisitsUrl() {
+    const host = location.hostname;
+    if (host === "127.0.0.1" || host === "localhost") return LOCAL_VISITS;
+    return WORKER_VISITS;
+  }
+
   function visitsUrl() {
-    try { return localStorage.getItem("taochin_visits_url") || DEFAULT_VISITS; }
-    catch { return DEFAULT_VISITS; }
+    try { return localStorage.getItem("taochin_visits_url") || defaultVisitsUrl(); }
+    catch { return defaultVisitsUrl(); }
   }
 
   function recordVisit() {

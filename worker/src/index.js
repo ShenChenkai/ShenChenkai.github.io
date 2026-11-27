@@ -6,6 +6,8 @@
  *  - Resolve song metadata from Apple Music / QQ Music URLs (server-side, no CORS).
  *  - Read / write data/music.json in the GitHub repo (token stored as a secret).
  *  - Accept public guestbook messages into data/guestbook.json (honeypot + rate limit).
+ *  - Record public visits (IP, path, timestamp only) in Workers KV — not GitHub,
+ *    so a visit cannot trigger a Pages rebuild loop.
  *
  * Secrets (set via `wrangler secret put` or the dashboard):
  *  - ADMIN_PASSWORD : the password you type in /admin/
@@ -316,6 +318,26 @@ export default {
         if (request.method === "DELETE") {
           await deleteNote(cfg, env, category, slug);
           return json({ ok: true }, 200, cors);
+        }
+      }
+
+      if (url.pathname === "/api/visits") {
+        if (!env.VISITS) throw httpErr(500, "服务端未绑定访客记录存储");
+        if (request.method === "GET") {
+          requireAuth(request, env);
+          return json(await visitsPayload(env), 200, cors);
+        }
+        if (request.method === "POST") {
+          let body = {};
+          try { body = await request.json(); } catch { body = {}; }
+          const path = normalizeVisitPath(body && body.path);
+          if (skipVisitPath(path)) {
+            return json({ ok: true, skipped: true }, 200, cors);
+          }
+          const ip = request.headers.get("CF-Connecting-IP") || "";
+          const event = { ip, path, at: nowIsoShanghai() };
+          await recordVisit(env, event);
+          return json({ ok: true, visit: event }, 200, cors);
         }
       }
 
@@ -918,3 +940,72 @@ function b64decode(b64) {
   const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
   return new TextDecoder().decode(bytes);
 }
+
+// ── visits (Workers KV, not GitHub) ─────────────────────────
+const VISITS_KEY = "visits";
+const MAX_VISITS = 2000;
+
+function skipVisitPath(path) {
+  const bare = String(path || "/").replace(/\/+$/, "") || "/";
+  return bare === "/admin" || bare === "/write" || bare.startsWith("/admin/") || bare.startsWith("/write/");
+}
+
+function normalizeVisitPath(raw) {
+  let path = typeof raw === "string" ? raw.trim() : "";
+  if (!path.startsWith("/")) path = "/" + path;
+  path = path.split("?")[0].split("#")[0];
+  path = path.replace(/[\u0000-\u001f\u007f]/g, "");
+  if (path.length > 200) path = path.slice(0, 200);
+  return path || "/";
+}
+
+function nowIsoShanghai() {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).formatToParts(new Date());
+  const get = (t) => (parts.find((p) => p.type === t) || {}).value || "";
+  return get("year") + "-" + get("month") + "-" + get("day") + "T" + get("hour") + ":" + get("minute") + ":" + get("second") + "+08:00";
+}
+
+async function loadVisits(env) {
+  const raw = await env.VISITS.get(VISITS_KEY);
+  if (!raw) return [];
+  try {
+    const data = JSON.parse(raw);
+    return Array.isArray(data.visits) ? data.visits : [];
+  } catch {
+    return [];
+  }
+}
+
+async function recordVisit(env, event) {
+  const visits = await loadVisits(env);
+  visits.push(event);
+  if (visits.length > MAX_VISITS) visits.splice(0, visits.length - MAX_VISITS);
+  await env.VISITS.put(VISITS_KEY, JSON.stringify({ visits }));
+}
+
+async function visitsPayload(env) {
+  const visits = await loadVisits(env);
+  const by = {};
+  for (const ev of visits) {
+    if (!ev || typeof ev !== "object") continue;
+    const ip = String(ev.ip || "").trim() || "(unknown)";
+    const at = String(ev.at || "");
+    const row = by[ip] || (by[ip] = { ip, count: 0, first: at, last: at });
+    row.count += 1;
+    if (at && (!row.first || at < row.first)) row.first = at;
+    if (at && (!row.last || at > row.last)) row.last = at;
+  }
+  const by_ip = Object.values(by).sort((a, b) => b.count - a.count || (a.ip < b.ip ? -1 : a.ip > b.ip ? 1 : 0));
+  const recent = visits.filter((ev) => ev && typeof ev === "object").slice(-100).reverse();
+  return { ok: true, source: "worker", total: visits.length, by_ip, recent };
+}
+

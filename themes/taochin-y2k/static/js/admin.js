@@ -790,12 +790,26 @@
 
 (function () {
   const $ = (id) => document.getElementById(id);
-  // Preview writer. Later: point taochin_visits_url at the Worker /api/visits.
-  const DEFAULT_API = "http://127.0.0.1:1316/api/visits";
+  // Local preview uses 1316; the live site uses the production Worker.
+  const LOCAL_API = "http://127.0.0.1:1316/api/visits";
+  const WORKER_API = "https://music-admin.shenck.workers.dev/api/visits";
+
+  function defaultApiUrl() {
+    const host = location.hostname;
+    if (host === "127.0.0.1" || host === "localhost") return LOCAL_API;
+    return WORKER_API;
+  }
 
   function apiUrl() {
-    try { return localStorage.getItem("taochin_visits_url") || DEFAULT_API; }
-    catch { return DEFAULT_API; }
+    try { return localStorage.getItem("taochin_visits_url") || defaultApiUrl(); }
+    catch { return defaultApiUrl(); }
+  }
+
+  function adminPassword() {
+    const el = $("admin-pwd");
+    if (el && el.value) return el.value.trim();
+    try { return sessionStorage.getItem("music_admin_pwd") || ""; }
+    catch { return ""; }
   }
 
   function fmt(ts) {
@@ -843,7 +857,10 @@
     const offline = $("visits-offline");
     const summary = $("visits-summary");
     try {
-      const res = await fetch(apiUrl(), { headers: { "Accept": "application/json" } });
+      const headers = { "Accept": "application/json" };
+      const pwd = adminPassword();
+      if (pwd) headers.Authorization = "Bearer " + pwd;
+      const res = await fetch(apiUrl(), { headers });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
       if (offline) offline.hidden = true;
@@ -863,7 +880,7 @@
     } catch (e) {
       if (offline) {
         offline.hidden = false;
-        offline.textContent = "本机记录服务未开启或暂时连不上（" + e.message + "）。请确认 1316 端口已打开后刷新。";
+        offline.textContent = "访客记录服务连不上（" + e.message + "）。本地预览请确认 1316 已打开；线上请确认已登录且 Worker 可用。";
       }
       if (summary) summary.textContent = "总访问 —";
       fillTable($("visits-by-ip"), [], 4);
