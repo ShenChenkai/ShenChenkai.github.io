@@ -5,16 +5,7 @@
   {{ $thoughts = .Site.Data.thoughts }}
 {{ end }}
 {{ $posts := $thoughts.posts | default slice }}
-{{ $feed := slice }}
-{{ range $posts }}
-  {{ $feed = $feed | append . }}
-{{ end }}
-{{ if isset .Site.Data "life" }}
-  {{ range .Site.Data.life.posts | default slice }}
-    {{ $feed = $feed | append (dict "id" .id "type" "short" "date" .date "title" "" "body" .text "images" .images "source" "admin" "xUrl" "") }}
-  {{ end }}
-{{ end }}
-{{ $feed = sort $feed "date" "desc" }}
+{{ $feed := sort $posts "date" "desc" }}
 <header class="room-head">
   <h1>{{ partial "i18n.html" (dict "zh" "想法" "en" "Thoughts") }}</h1>
 </header>

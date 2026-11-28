@@ -21,7 +21,7 @@ ABOUT_PATH = "data/about.json"
 binding = "VISITS"
 id = "0b2b0e5a93064b60acba34b460b30654"
 
-# R2 bucket for Life photos (created via `wrangler r2 bucket create chenkai-life`).
+# R2 bucket for album photos (life/...) and thought images (thoughts/...). Same bucket, separate key prefixes.
 [[r2_buckets]]
 binding = "LIFE_BUCKET"
 bucket_name = "chenkai-life"

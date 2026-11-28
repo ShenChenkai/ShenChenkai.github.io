@@ -170,6 +170,7 @@
       log("登录成功。");
       reload();
       reloadThoughts();
+      reloadPhotos();
       reloadGuestbook();
       if (window.AdminVisits && typeof window.AdminVisits.load === "function") {
         window.AdminVisits.load();
@@ -282,6 +283,129 @@
   }
 
 
+  const MAX_PICS = 9;
+  const PIC_EDGE = 1600;
+  const thoughtPics = [];
+  const photoPics = [];
+  let thoughtUploading = 0;
+  let photoUploading = 0;
+
+  function compressImage(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        const scale = Math.min(1, PIC_EDGE / Math.max(img.naturalWidth, img.naturalHeight));
+        const w = Math.max(1, Math.round(img.naturalWidth * scale));
+        const h = Math.max(1, Math.round(img.naturalHeight * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+        canvas.toBlob(
+          (blob) => (blob ? resolve(blob) : reject(new Error("压缩失败"))),
+          "image/jpeg",
+          0.85,
+        );
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error("图片读取失败"));
+      };
+      img.src = url;
+    });
+  }
+
+  async function uploadImage(path, blob) {
+    const res = await fetch(workerUrl() + path, {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + password(),
+        "Content-Type": blob.type || "image/jpeg",
+      },
+      body: blob,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+    return data.url;
+  }
+
+  function renderPicRow(rowId, list, onChange) {
+    const row = $(rowId);
+    if (!row) return;
+    row.innerHTML = "";
+    list.forEach((p, i) => {
+      const tile = document.createElement("span");
+      tile.className = "write-pic";
+      const img = document.createElement("img");
+      img.src = p.url;
+      img.alt = "";
+      img.loading = "lazy";
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "write-pic-del";
+      del.textContent = "×";
+      del.setAttribute("aria-label", "删除这张图片");
+      del.addEventListener("click", () => {
+        list.splice(i, 1);
+        renderPicRow(rowId, list, onChange);
+        if (onChange) onChange();
+      });
+      tile.append(img, del);
+      row.appendChild(tile);
+    });
+  }
+
+  function setThoughtUploadUI() {
+    const btn = $("btn-th-pics");
+    const add = $("btn-th-add");
+    if (btn) {
+      btn.disabled = thoughtUploading > 0;
+      btn.textContent = thoughtUploading > 0 ? "上传中 " + thoughtUploading : "＋ 添加图片";
+      btn.hidden = thoughtPics.length >= MAX_PICS;
+    }
+    if (add) add.disabled = thoughtUploading > 0;
+  }
+
+  function setPhotoUploadUI() {
+    const btn = $("btn-ph-pics");
+    const add = $("btn-ph-add");
+    if (btn) {
+      btn.disabled = photoUploading > 0;
+      btn.textContent = photoUploading > 0 ? "上传中 " + photoUploading : "＋ 添加图片";
+      btn.hidden = photoPics.length >= MAX_PICS;
+    }
+    if (add) add.disabled = photoUploading > 0;
+  }
+
+  async function handlePicFiles(files, list, endpoint, setUI, rowId) {
+    const chosen = Array.from(files || []).filter((f) => f.type.startsWith("image/"));
+    if (!chosen.length) return;
+    const room = MAX_PICS - list.length;
+    if (room <= 0) {
+      log("最多带 9 张图片。", "error");
+      return;
+    }
+    const take = chosen.slice(0, room);
+    if (endpoint === "/api/thought-upload") thoughtUploading = take.length;
+    else photoUploading = take.length;
+    setUI();
+    for (const file of take) {
+      try {
+        const blob = await compressImage(file);
+        list.push({ url: await uploadImage(endpoint, blob) });
+      } catch (e) {
+        log("有一张图片没传上去：" + e.message, "error");
+      } finally {
+        if (endpoint === "/api/thought-upload") thoughtUploading -= 1;
+        else photoUploading -= 1;
+        setUI();
+        renderPicRow(rowId, list, setUI);
+      }
+    }
+  }
+
   async function fetchTweetText() {
     const xUrl = ($("th-xurl").value || "").trim();
     if (!xUrl) { log("请先粘贴 X 链接。", "error"); return; }
@@ -298,6 +422,10 @@
   }
 
   async function addThought() {
+    if (thoughtUploading > 0) {
+      log("图片还在上传，等一下。", "error");
+      return;
+    }
     const title = ($("th-title").value || "").trim();
     const xUrl = ($("th-xurl").value || "").trim();
     const post = {
@@ -305,6 +433,7 @@
       type: title ? "long" : "short",
       title,
       body: ($("th-body").value || "").trim(),
+      images: thoughtPics.map((p) => p.url),
       source: xUrl ? "x" : "admin",
       xUrl,
     };
@@ -312,8 +441,11 @@
     try {
       log("发布想法…");
       const { posts } = await api("/api/thoughts", "POST", { post });
-      log("已发布，大约 1 分钟后上线。");
+      log("已发布，大约 1 分钟后上线。不会出现在相册里。");
       ["th-title", "th-body", "th-xurl"].forEach((id) => ($(id).value = ""));
+      thoughtPics.length = 0;
+      renderPicRow("th-pics", thoughtPics, setThoughtUploadUI);
+      setThoughtUploadUI();
       renderThoughts(posts);
     } catch (e) {
       log("发布失败：" + e.message, "error");
@@ -350,13 +482,98 @@
       li.className = "admin-list-item";
       const date = (p.date || "").slice(0, 10);
       const snippet = p.title || (p.body || "").replace(/\s+/g, " ").slice(0, 40);
+      const picTag = (p.images && p.images.length) ? "  🖼" + p.images.length : "";
       const meta = document.createElement("span");
-      meta.textContent = snippet + (p.source === "x" ? " · X" : "") + "  " + date;
+      meta.textContent = snippet + picTag + (p.source === "x" ? " · X" : "") + "  " + date;
       const del = document.createElement("button");
       del.className = "admin-btn-ghost admin-btn-small";
       del.type = "button";
       del.textContent = "删除";
       del.addEventListener("click", () => deleteThought(p.id, snippet));
+      li.appendChild(meta);
+      li.appendChild(del);
+      list.appendChild(li);
+    });
+  }
+
+  async function addPhotoPost() {
+    if (photoUploading > 0) {
+      log("图片还在上传，等一下。", "error");
+      return;
+    }
+    const text = (($("ph-text") && $("ph-text").value) || "").trim();
+    const images = photoPics.map((p) => p.url);
+    if (!text && images.length === 0) {
+      log("文字和照片至少要有一样。", "error");
+      return;
+    }
+    const btn = $("btn-ph-add");
+    try {
+      if (btn) btn.disabled = true;
+      log("发布到相册…");
+      const { posts } = await api("/api/life", "POST", { post: { text, images } });
+      log("已发布到相册，大约 1 分钟后上线。不会出现在想法里。");
+      if ($("ph-text")) $("ph-text").value = "";
+      photoPics.length = 0;
+      renderPicRow("ph-pics", photoPics, setPhotoUploadUI);
+      setPhotoUploadUI();
+      renderPhotos(posts);
+    } catch (e) {
+      log("发布相册失败：" + e.message, "error");
+    } finally {
+      if (btn) btn.disabled = false;
+      setPhotoUploadUI();
+    }
+  }
+
+  async function reloadPhotos() {
+    try {
+      const { posts } = await api("/api/life", "GET");
+      renderPhotos(posts);
+      log("已加载 " + posts.length + " 组相册。");
+    } catch (e) {
+      log("加载相册失败：" + e.message, "error");
+    }
+  }
+
+  async function deletePhotoPost(id, label) {
+    if (!confirm("从相册删除「" + label + "」？这不会改想法。")) return;
+    try {
+      const { posts } = await api("/api/life", "DELETE", { id });
+      log("已从相册删除。");
+      renderPhotos(posts);
+    } catch (e) {
+      log("删除失败：" + e.message, "error");
+    }
+  }
+
+  function shanghaiDate(iso) {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return (iso || "").slice(0, 10);
+    return new Date(d.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+  }
+
+  function renderPhotos(posts) {
+    const list = $("photo-list");
+    if (!list) return;
+    list.innerHTML = "";
+    if (!posts || !posts.length) {
+      list.innerHTML = '<li class="admin-muted">还没有照片。</li>';
+      return;
+    }
+    posts.forEach((p) => {
+      const li = document.createElement("li");
+      li.className = "admin-list-item";
+      const date = shanghaiDate(p.date);
+      const n = (p.images && p.images.length) ? p.images.length : 0;
+      const snippet = (p.text || "").replace(/\s+/g, " ").slice(0, 40) || "（无说明）";
+      const meta = document.createElement("span");
+      meta.textContent = snippet + (n ? "  🖼" + n : "") + "  " + date;
+      const del = document.createElement("button");
+      del.className = "admin-btn-ghost admin-btn-small";
+      del.type = "button";
+      del.textContent = "删除";
+      del.addEventListener("click", () => deletePhotoPost(p.id, snippet));
       li.appendChild(meta);
       li.appendChild(del);
       list.appendChild(li);
@@ -419,6 +636,22 @@
   $("btn-th-fetch").addEventListener("click", fetchTweetText);
   $("btn-th-add").addEventListener("click", addThought);
   $("btn-th-reload").addEventListener("click", reloadThoughts);
+  if ($("btn-th-pics")) $("btn-th-pics").addEventListener("click", () => $("th-pics-input").click());
+  if ($("th-pics-input")) {
+    $("th-pics-input").addEventListener("change", () => {
+      handlePicFiles($("th-pics-input").files, thoughtPics, "/api/thought-upload", setThoughtUploadUI, "th-pics");
+      $("th-pics-input").value = "";
+    });
+  }
+  if ($("btn-ph-pics")) $("btn-ph-pics").addEventListener("click", () => $("ph-pics-input").click());
+  if ($("ph-pics-input")) {
+    $("ph-pics-input").addEventListener("change", () => {
+      handlePicFiles($("ph-pics-input").files, photoPics, "/api/life-upload", setPhotoUploadUI, "ph-pics");
+      $("ph-pics-input").value = "";
+    });
+  }
+  if ($("btn-ph-add")) $("btn-ph-add").addEventListener("click", addPhotoPost);
+  if ($("btn-ph-reload")) $("btn-ph-reload").addEventListener("click", reloadPhotos);
   $("btn-gb-reload").addEventListener("click", reloadGuestbook);
 })();
 

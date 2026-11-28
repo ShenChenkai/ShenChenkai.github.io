@@ -11,6 +11,10 @@
  *  - Authenticated upload/replace of static/files/cv.pdf and transcript.pdf,
  *    data/gpa.json, and static/images/portrait.jpg, via the GitHub Contents API
  *    (writes the site repo main branch).
+ *  - Authenticated image uploads to R2: album photos under life/ (POST
+ *    /api/life-upload) and thought images under thoughts/ (POST
+ *    /api/thought-upload). Public GET /img/<key> serves both prefixes.
+ *    Album metadata lives in data/life.json; thought posts in data/thoughts.json.
  *
  * Secrets (set via `wrangler secret put` or the dashboard):
  *  - ADMIN_PASSWORD : the password you type in /admin/
@@ -54,7 +58,9 @@ export default {
 
     const url = new URL(request.url);
     try {
-      // Public: serve Life photos straight from R2 (no auth — images are public).
+      // Public: serve album and thought images from R2 (no auth — images are public).
+      // Keys keep their prefixes: life/... for album photos, thoughts/... for
+      // images attached to a thought. Existing life/ URLs must keep working.
       if (url.pathname.startsWith("/img/") && request.method === "GET") {
         const key = decodeURIComponent(url.pathname.slice("/img/".length));
         const obj = await env.LIFE_BUCKET.get(key);
@@ -81,14 +87,14 @@ export default {
 
       if (url.pathname === "/api/life-upload" && request.method === "POST") {
         requireAuth(request, env);
-        const ct = request.headers.get("content-type") || "image/jpeg";
-        if (!ct.startsWith("image/")) throw httpErr(400, "只接受图片");
-        const ext = ct.includes("png") ? "png" : ct.includes("webp") ? "webp" : ct.includes("gif") ? "gif" : "jpg";
-        const key = `life/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-        const bytes = await request.arrayBuffer();
-        if (bytes.byteLength > 8 * 1024 * 1024) throw httpErr(413, "图片过大（压缩后应 <8MB）");
-        await env.LIFE_BUCKET.put(key, bytes, { httpMetadata: { contentType: ct } });
-        return json({ ok: true, url: `${url.origin}/img/${key}` }, 200, cors);
+        const imageUrl = await putPublicImage(env, request, "life");
+        return json({ ok: true, url: imageUrl }, 200, cors);
+      }
+
+      if (url.pathname === "/api/thought-upload" && request.method === "POST") {
+        requireAuth(request, env);
+        const imageUrl = await putPublicImage(env, request, "thoughts");
+        return json({ ok: true, url: imageUrl }, 200, cors);
       }
 
       if (url.pathname === "/api/resolve" && request.method === "POST") {
@@ -525,6 +531,22 @@ function normalizeConfig(data) {
   };
 }
 
+// Store an image in R2 under a collection prefix (life/ or thoughts/).
+// Album photos and thought images share the bucket but must not share a prefix,
+// so a new upload cannot land in the wrong collection.
+async function putPublicImage(env, request, prefix) {
+  const ct = request.headers.get("content-type") || "image/jpeg";
+  if (!ct.startsWith("image/")) throw httpErr(400, "只接受图片");
+  const ext = ct.includes("png") ? "png" : ct.includes("webp") ? "webp" : ct.includes("gif") ? "gif" : "jpg";
+  const safePrefix = prefix === "thoughts" ? "thoughts" : "life";
+  const key = `${safePrefix}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const bytes = await request.arrayBuffer();
+  if (bytes.byteLength > 8 * 1024 * 1024) throw httpErr(413, "图片过大（压缩后应 <8MB）");
+  await env.LIFE_BUCKET.put(key, bytes, { httpMetadata: { contentType: ct } });
+  const origin = new URL(request.url).origin;
+  return `${origin}/img/${key}`;
+}
+
 function requireAuth(request, env) {
   const auth = request.headers.get("Authorization") || "";
   const pwd = auth.replace(/^Bearer\s+/i, "");
@@ -707,7 +729,7 @@ function normalizeThought(p) {
   };
 }
 
-// ── life (朋友圈式生活记录) ─────────────────────────────────
+// ── life (相册；与想法分列，不进入想法流) ──────────────────
 function asLifePosts(data) {
   return data && Array.isArray(data.posts) ? data.posts : [];
 }

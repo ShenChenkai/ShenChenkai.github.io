@@ -15,7 +15,7 @@
   const btnPics = $("btn-pics");
   const btnAdd = $("btn-th-add");
 
-  const pics = []; // { url } — 已上传到 R2 的图片
+  const pics = []; // { url } — 已上传到 R2 thoughts/ 前缀的图片
   let uploading = 0;
 
   // Safari 隐私模式 / 部分 WebView 里 localStorage 会直接抛错，
@@ -165,7 +165,7 @@
   }
 
   async function uploadImage(blob) {
-    const res = await fetch(workerUrl() + "/api/life-upload", {
+    const res = await fetch(workerUrl() + "/api/thought-upload", {
       method: "POST",
       headers: {
         "Authorization": "Bearer " + password(),

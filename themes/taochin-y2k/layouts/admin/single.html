@@ -35,6 +35,7 @@
         <button type="button" role="tab" data-tab="about" aria-selected="true" aria-controls="pane-about" id="tab-about">主页</button>
         <button type="button" role="tab" data-tab="docs" aria-selected="false" aria-controls="pane-docs" id="tab-docs">CV / 成绩单</button>
         <button type="button" role="tab" data-tab="music" aria-selected="false" aria-controls="pane-music" id="tab-music">音乐</button>
+        <button type="button" role="tab" data-tab="photos" aria-selected="false" aria-controls="pane-photos" id="tab-photos">相册</button>
         <button type="button" role="tab" data-tab="thoughts" aria-selected="false" aria-controls="pane-thoughts" id="tab-thoughts">想法</button>
         <button type="button" role="tab" data-tab="notes" aria-selected="false" aria-controls="pane-notes" id="tab-notes">技术</button>
         <button type="button" role="tab" data-tab="guestbook" aria-selected="false" aria-controls="pane-guestbook" id="tab-guestbook">留言</button>
@@ -212,9 +213,39 @@
       </div>
     </section>
 
+
+    <section class="admin-pane" id="pane-photos" data-pane="photos" role="tabpanel" aria-labelledby="tab-photos" hidden>
+      <div class="admin-panel admin-worker-body" id="box-photos">
+        <h2>相册</h2>
+        <p class="admin-muted">这里的照片只出现在相册页和首页相册，不会进入想法。</p>
+        <label class="admin-field">
+          <span>说明（可选）</span>
+          <textarea id="ph-text" rows="4" maxlength="2000" placeholder="写这组照片自己的说明，不要编造。"></textarea>
+        </label>
+        <div class="admin-field write-pics">
+          <span>照片（最多 9 张）</span>
+          <div class="write-pics-row" id="ph-pics"></div>
+          <input type="file" id="ph-pics-input" accept="image/*" multiple hidden>
+          <button type="button" class="write-pic-add" id="btn-ph-pics">＋ 添加图片</button>
+        </div>
+        <div class="admin-actions">
+          <button class="nav-btn nav-btn-submit" id="btn-ph-add" type="button">发布到相册</button>
+        </div>
+
+        <div class="admin-row admin-row--head admin-subhead">
+          <h3>现有相册</h3>
+          <button class="admin-btn-ghost" id="btn-ph-reload" type="button">刷新</button>
+        </div>
+        <div class="admin-scroll-list">
+          <ol class="admin-list" id="photo-list"></ol>
+        </div>
+      </div>
+    </section>
+
     <section class="admin-pane" id="pane-thoughts" data-pane="thoughts" role="tabpanel" aria-labelledby="tab-thoughts" hidden>
       <div class="admin-panel admin-worker-body" id="box-thoughts">
         <h2>想法</h2>
+        <p class="admin-muted">这里发布的内容只出现在想法。带图也不会进入相册。</p>
         <label class="admin-field">
           <span>标题（可选）</span>
           <input type="text" id="th-title" placeholder="有需要再写标题">
@@ -230,6 +261,12 @@
           <span>正文（支持 Markdown）*</span>
           <textarea id="th-body" rows="7" placeholder="写点什么…"></textarea>
         </label>
+        <div class="admin-field write-pics">
+          <span>图片（可选，最多 9 张；只跟这条想法走）</span>
+          <div class="write-pics-row" id="th-pics"></div>
+          <input type="file" id="th-pics-input" accept="image/*" multiple hidden>
+          <button type="button" class="write-pic-add" id="btn-th-pics">＋ 添加图片</button>
+        </div>
         <div class="admin-actions">
           <button class="nav-btn nav-btn-submit" id="btn-th-add" type="button">发布想法</button>
         </div>
@@ -345,5 +382,5 @@
 {{ end }}
 
 {{ define "scripts" }}
-<script src="{{ "js/admin.js" | relURL }}?v=7" defer></script>
+<script src="{{ "js/admin.js" | relURL }}?v=8" defer></script>
 {{ end }}
