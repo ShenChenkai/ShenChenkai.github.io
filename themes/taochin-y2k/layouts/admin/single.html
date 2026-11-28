@@ -33,6 +33,7 @@
       <a class="admin-sidebar-brand" href="{{ "/" | relURL }}">Pages</a>
       <nav class="admin-tabs" role="tablist" aria-label="后台分区">
         <button type="button" role="tab" data-tab="about" aria-selected="true" aria-controls="pane-about" id="tab-about">主页</button>
+        <button type="button" role="tab" data-tab="docs" aria-selected="false" aria-controls="pane-docs" id="tab-docs">CV / 成绩单</button>
         <button type="button" role="tab" data-tab="music" aria-selected="false" aria-controls="pane-music" id="tab-music">音乐</button>
         <button type="button" role="tab" data-tab="thoughts" aria-selected="false" aria-controls="pane-thoughts" id="tab-thoughts">想法</button>
         <button type="button" role="tab" data-tab="guestbook" aria-selected="false" aria-controls="pane-guestbook" id="tab-guestbook">留言</button>
@@ -98,6 +99,51 @@
           <div class="admin-actions">
             <button class="nav-btn nav-btn-submit" id="btn-about-save" type="submit">保存主页</button>
           </div>
+        </form>
+      </div>
+    </section>
+
+    <section class="admin-pane" id="pane-docs" data-pane="docs" role="tabpanel" aria-labelledby="tab-docs" hidden>
+      <div class="admin-panel" id="box-docs">
+        <h2>CV / 成绩单</h2>
+        <p class="admin-offline-msg" id="docs-offline">本机编辑服务未开启。本地预览请确认 1316 已打开。</p>
+        <p class="admin-field-hint" id="docs-hint">本机预览会把 PDF 和 GPA 写到工作区（<code>static/files/</code> 与 <code>data/gpa.json</code>），不会提交到 GitHub。线上若部署 Worker，上传会写入仓库的 main 分支。</p>
+        <div class="admin-doc-files">
+          <div class="admin-doc-card" data-kind="cv">
+            <h3>CV（简历 PDF）</h3>
+            <p class="admin-doc-meta" id="docs-cv-meta">检测中…</p>
+            <p class="admin-doc-links"><a href="{{ "cv/" | relURL }}" target="_blank" rel="noopener">预览页</a> · <a href="{{ "files/cv.pdf" | relURL }}" target="_blank" rel="noopener">直接打开 PDF</a></p>
+            <label class="admin-field"><span>选择 PDF 替换</span><input type="file" id="docs-cv-file" accept="application/pdf,.pdf"></label>
+            <button class="nav-btn" type="button" id="docs-cv-upload">上传并替换 CV</button>
+            <p class="admin-status" id="docs-cv-status" hidden></p>
+          </div>
+          <div class="admin-doc-card" data-kind="transcript">
+            <h3>成绩单 PDF（中文）</h3>
+            <p class="admin-doc-meta" id="docs-transcript-meta">检测中…</p>
+            <p class="admin-doc-links"><a href="{{ "transcript/" | relURL }}" target="_blank" rel="noopener">预览页</a> · <a href="{{ "files/transcript.pdf" | relURL }}" target="_blank" rel="noopener">直接打开 PDF</a></p>
+            <label class="admin-field"><span>选择 PDF 替换</span><input type="file" id="docs-transcript-file" accept="application/pdf,.pdf"></label>
+            <button class="nav-btn" type="button" id="docs-transcript-upload">上传并替换成绩单</button>
+            <p class="admin-status" id="docs-transcript-status" hidden></p>
+          </div>
+        </div>
+
+        <form id="docs-gpa-form">
+          <div class="admin-row admin-row--head admin-subhead">
+            <h3>成绩图 GPA（4.3 转换）</h3>
+          </div>
+          <p class="admin-field-hint">请填写已经按 4.3 对照表、学分加权算好的数字，不要改用线性「绩点 ÷ 5 × 4.3」。第三学年若尚未结束，请保持「进行中」。</p>
+          <div class="admin-detect-fields">
+            <label class="admin-field"><span>累计 GPA</span><input type="text" inputmode="decimal" id="gpa-cumulative" required></label>
+            <label class="admin-field"><span>分制</span><input type="text" id="gpa-scale" value="4.30" readonly></label>
+            <label class="admin-field admin-field-span"><span>累计学分</span><input type="text" id="gpa-credits" required></label>
+            <label class="admin-field admin-field-span"><span>补充说明（英文，出现在累计句之后）</span><input type="text" id="gpa-remark"></label>
+          </div>
+          <div class="admin-repeat" id="gpa-years"></div>
+          <div class="admin-actions">
+            <button class="admin-btn-ghost" id="gpa-add-year" type="button">添加一学年</button>
+            <button class="nav-btn nav-btn-submit" id="btn-gpa-save" type="submit">保存 GPA</button>
+          </div>
+          <p class="admin-status" id="gpa-status" hidden></p>
         </form>
       </div>
     </section>
@@ -225,5 +271,5 @@
 {{ end }}
 
 {{ define "scripts" }}
-<script src="{{ "js/admin.js" | relURL }}?v=4" defer></script>
+<script src="{{ "js/admin.js" | relURL }}?v=5" defer></script>
 {{ end }}

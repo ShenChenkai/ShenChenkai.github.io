@@ -10,6 +10,9 @@ GH_BRANCH = "main"
 DATA_PATH = "data/music.json"
 SITE_PATH = "data/site.json"
 GUESTBOOK_PATH = "data/guestbook.json"
+GPA_PATH = "data/gpa.json"
+CV_PATH = "static/files/cv.pdf"
+TRANSCRIPT_PATH = "static/files/transcript.pdf"
 
 # Visitor log (IP / path / time). Not stored in the GitHub repo.
 [[kv_namespaces]]

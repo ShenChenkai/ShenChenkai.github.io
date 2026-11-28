@@ -8,6 +8,8 @@
  *  - Accept public guestbook messages into data/guestbook.json (honeypot + rate limit).
  *  - Record public visits (IP, path, timestamp only) in Workers KV — not GitHub,
  *    so a visit cannot trigger a Pages rebuild loop.
+ *  - Authenticated upload/replace of static/files/cv.pdf and transcript.pdf,
+ *    and data/gpa.json, via the GitHub Contents API (writes the site repo main branch).
  *
  * Secrets (set via `wrangler secret put` or the dashboard):
  *  - ADMIN_PASSWORD : the password you type in /admin/
@@ -27,6 +29,9 @@ const DEFAULTS = {
   GUESTBOOK_PATH: "data/guestbook.json",
   LIFE_PATH: "data/life.json",
   TECH_DIR: "content/tech",
+  GPA_PATH: "data/gpa.json",
+  CV_PATH: "static/files/cv.pdf",
+  TRANSCRIPT_PATH: "static/files/transcript.pdf",
 };
 
 // Known palette ids (must match the CSS in static/css/main.css).
@@ -354,6 +359,66 @@ export default {
         }
       }
 
+      if (url.pathname === "/api/gpa") {
+        requireAuth(request, env);
+        const cfg = config(env);
+        if (request.method === "GET") {
+          const { data } = await ghGet(cfg, env, cfg.gpaPath);
+          const empty = !data || !Array.isArray(data.years) || !data.years.length;
+          return json({ ok: true, source: "worker", gpa: empty ? defaultGpa() : normalizeGpa(data) }, 200, cors);
+        }
+        if (request.method === "PUT" || request.method === "POST") {
+          const body = await request.json();
+          const gpa = normalizeGpa(body && body.gpa && typeof body.gpa === "object" ? body.gpa : body);
+          const { sha } = await ghGet(cfg, env, cfg.gpaPath);
+          await ghPut(cfg, env, cfg.gpaPath, gpa, sha, "Update transcript GPA chart figures");
+          return json({ ok: true, source: "worker", gpa }, 200, cors);
+        }
+      }
+
+      if (url.pathname === "/api/documents" && request.method === "GET") {
+        requireAuth(request, env);
+        const cfg = config(env);
+        const files = {};
+        for (const kind of ["cv", "transcript"]) {
+          const path = kind === "cv" ? cfg.cvPath : cfg.transcriptPath;
+          const st = await ghStat(cfg, env, path);
+          files[kind] = {
+            kind,
+            path,
+            url: kind === "cv" ? "/files/cv.pdf" : "/files/transcript.pdf",
+            exists: st.exists,
+            size: st.size || 0,
+          };
+        }
+        return json({ ok: true, source: "worker", files }, 200, cors);
+      }
+
+      if (url.pathname.startsWith("/api/documents/")) {
+        requireAuth(request, env);
+        const kind = url.pathname.slice("/api/documents/".length);
+        if (kind !== "cv" && kind !== "transcript") throw httpErr(404, "unknown document");
+        if (request.method === "PUT" || request.method === "POST") {
+          const cfg = config(env);
+          const path = kind === "cv" ? cfg.cvPath : cfg.transcriptPath;
+          const buf = await request.arrayBuffer();
+          if (!buf.byteLength) throw httpErr(400, "empty file");
+          if (buf.byteLength > 5 * 1024 * 1024) throw httpErr(413, "PDF too large (max 5 MB)");
+          const bytes = new Uint8Array(buf);
+          if (!isPdfBytes(bytes, request.headers.get("content-type") || "")) {
+            throw httpErr(400, "only a PDF file is accepted");
+          }
+          const st = await ghStat(cfg, env, path);
+          const label = kind === "cv" ? "CV" : "transcript";
+          await ghPutBinary(cfg, env, path, bytes, st.sha, "Update " + label + " PDF");
+          return json({
+            ok: true,
+            source: "worker",
+            file: { kind, path, url: kind === "cv" ? "/files/cv.pdf" : "/files/transcript.pdf", exists: true, size: bytes.length },
+          }, 200, cors);
+        }
+      }
+
       return json({ error: "Not found" }, 404, cors);
     } catch (e) {
       const status = e && e.status ? e.status : 500;
@@ -374,6 +439,9 @@ function config(env) {
     guestbookPath: env.GUESTBOOK_PATH || DEFAULTS.GUESTBOOK_PATH,
     lifePath: env.LIFE_PATH || DEFAULTS.LIFE_PATH,
     techDir: env.TECH_DIR || DEFAULTS.TECH_DIR,
+    gpaPath: env.GPA_PATH || DEFAULTS.GPA_PATH,
+    cvPath: env.CV_PATH || DEFAULTS.CV_PATH,
+    transcriptPath: env.TRANSCRIPT_PATH || DEFAULTS.TRANSCRIPT_PATH,
   };
 }
 
@@ -816,6 +884,113 @@ async function ghPutText(cfg, env, path, text, sha, message) {
     throw httpErr(502, "提交 GitHub 失败 " + res.status + " " + t.slice(0, 160));
   }
   return res.json();
+}
+
+
+async function ghStat(cfg, env, path) {
+  if (!env.GITHUB_TOKEN) throw httpErr(500, "服务端未设置 GITHUB_TOKEN");
+  const res = await fetch(ghUrl(cfg, path) + "?ref=" + encodeURIComponent(cfg.branch), {
+    headers: ghHeaders(env),
+  });
+  if (res.status === 404) return { exists: false, sha: null, size: 0 };
+  if (!res.ok) throw httpErr(502, "读取 GitHub 文件失败 " + res.status);
+  const file = await res.json();
+  return { exists: true, sha: file.sha, size: file.size || 0 };
+}
+
+function b64FromBytes(buf) {
+  const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  const chunk = 0x8000;
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+async function ghPutBinary(cfg, env, path, bytes, sha, message) {
+  if (!env.GITHUB_TOKEN) throw httpErr(500, "服务端未设置 GITHUB_TOKEN");
+  const body = { message, content: b64FromBytes(bytes), branch: cfg.branch };
+  if (sha) body.sha = sha;
+  const res = await fetch(ghUrl(cfg, path), {
+    method: "PUT",
+    headers: { ...ghHeaders(env), "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const t = await res.text();
+    throw httpErr(502, "提交 GitHub 失败 " + res.status + " " + t.slice(0, 160));
+  }
+  return res.json();
+}
+
+function isPdfBytes(bytes, contentType) {
+  if (!bytes || bytes.length < 5) return false;
+  const magic = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3], bytes[4]);
+  if (magic !== "%PDF-") return false;
+  const ct = String(contentType || "").split(";")[0].trim().toLowerCase();
+  if (ct && ct !== "application/pdf" && ct !== "application/octet-stream") return false;
+  return true;
+}
+
+const GPA_SCALE = 4.3;
+const DEFAULT_GPA_STATUS = "in progress · grades posted so far";
+
+function defaultGpa() {
+  return {
+    scale: 4.3,
+    cumulative: 3.97,
+    cumulative_credits: "111.5",
+    remark: "First-year grades were lower and later years improved.",
+    years: [
+      { label: "Year 1", span: "2024–2025", gpa: 3.83, detail: "57 credits" },
+      { label: "Year 2", span: "2025–2026", gpa: 4.11, detail: "46 credits" },
+      { label: "Year 3", span: "2026–2027", gpa: 4.16, detail: "8.5 credits, 4 courses", in_progress: true, status: DEFAULT_GPA_STATUS },
+    ],
+  };
+}
+
+function gpaNum(val, lo, hi, label) {
+  const n = Number(val);
+  if (!isFinite(n)) throw httpErr(400, label + " must be a number");
+  if (n < lo || n > hi) throw httpErr(400, label + " must be between " + lo + " and " + hi);
+  return n;
+}
+
+function normalizeGpa(src) {
+  if (!src || typeof src !== "object") throw httpErr(400, "body must be an object");
+  const scale = gpaNum(src.scale == null ? GPA_SCALE : src.scale, 4.3, 4.3, "scale");
+  const out = {
+    scale: 4.3,
+    cumulative: Math.round(gpaNum(src.cumulative, 0, scale, "cumulative GPA") * 100) / 100,
+    cumulative_credits: String(src.cumulative_credits || "").trim(),
+    remark: String(src.remark || "").replace(/\r\n/g, "\n").trim(),
+    years: [],
+  };
+  if (!out.cumulative_credits) throw httpErr(400, "cumulative credits are required");
+  if (!Array.isArray(src.years) || !src.years.length) throw httpErr(400, "at least one year is required");
+  if (src.years.length > 8) throw httpErr(400, "too many years");
+  src.years.forEach((raw, i) => {
+    if (!raw || typeof raw !== "object") throw httpErr(400, "year " + (i + 1) + " must be an object");
+    const inProgress = !!raw.in_progress;
+    let status = String(raw.status || "").trim();
+    if (inProgress && !status) status = DEFAULT_GPA_STATUS;
+    const year = {
+      label: String(raw.label || "").trim(),
+      span: String(raw.span || "").trim(),
+      gpa: Math.round(gpaNum(raw.gpa, 0, scale, "year GPA") * 100) / 100,
+      detail: String(raw.detail || "").trim(),
+    };
+    if (!year.label || !year.span || !year.detail) {
+      throw httpErr(400, "year " + (i + 1) + " needs a label, span, and credit detail");
+    }
+    if (inProgress) {
+      year.in_progress = true;
+      year.status = status;
+    }
+    out.years.push(year);
+  });
+  return out;
 }
 
 async function ghDeleteFile(cfg, env, path, sha, message) {

@@ -1,12 +1,13 @@
 {{/*
   Bar chart of yearly GPAs on a 2.5–4.30 axis.
-  Values come from the page's front matter; do not invent figures here.
+  Values come from data/gpa.json (passed as the partial context).
 */}}
 {{ $ymin := 2.5 }}
-{{ $ymax := float (.Params.gpa_scale | default 4.30) }}
+{{ $ymax := float (.scale | default 4.30) }}
 {{ $span := math.Sub $ymax $ymin }}
-{{ $cum := float (.Params.gpa_cumulative | default 0) }}
-{{ $years := .Params.gpa_years }}
+{{ $cum := float (.cumulative | default 0) }}
+{{ $credits := .cumulative_credits }}
+{{ $years := .years }}
 {{ $plotX := 52.0 }}
 {{ $plotY := 56.0 }}
 {{ $plotW := 600.0 }}
@@ -17,10 +18,10 @@
 {{ $slot := math.Div $plotW $n }}
 {{ $ticks := slice 2.5 3.0 3.5 4.0 $ymax }}
 <figure class="doc-chart">
-  <figcaption class="doc-chart-cap">Yearly GPA on the 4.3 conversion scale. The vertical axis runs from 2.5 to 4.30 (it does not start at 0). Cumulative GPA is 3.97/4.30 ({{ .Params.gpa_cumulative_credits }} credits).</figcaption>
+  <figcaption class="doc-chart-cap">Yearly GPA on the 4.3 conversion scale. The vertical axis runs from 2.5 to 4.30 (it does not start at 0). Cumulative GPA is {{ printf "%.2f" $cum }}/{{ printf "%.2f" $ymax }} ({{ $credits }} credits).</figcaption>
   <svg class="doc-chart-svg" viewBox="0 0 680 380" role="img" aria-labelledby="gpa-chart-title gpa-chart-desc">
     <title id="gpa-chart-title">Yearly GPA, 4.3 conversion scale</title>
-    <desc id="gpa-chart-desc">Vertical axis from 2.5 to 4.30. Year 1 (2024–2025) 3.83 from 57 credits; Year 2 (2025–2026) 4.11 from 46 credits; Year 3 (2026–2027, in progress, grades posted so far) 4.16 from 8.5 credits in 4 courses. Cumulative GPA 3.97 from 111.5 credits.</desc>
+    <desc id="gpa-chart-desc">Vertical axis from 2.5 to 4.30.{{ range $years }} {{ .label }} ({{ .span }}) {{ printf "%.2f" (float .gpa) }}, {{ .detail }}{{ if .in_progress }} ({{ .status | default "in progress · grades posted so far" }}){{ end }}.{{ end }} Cumulative GPA {{ printf "%.2f" $cum }} from {{ $credits }} credits.</desc>
     <defs>
       <pattern id="doc-chart-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
         <line x1="0" y1="0" x2="0" y2="6" stroke="currentColor" stroke-width="2" opacity=".45"></line>
@@ -36,7 +37,7 @@
     {{ if $cum }}
     {{ $cy := math.Sub $plotBottom (math.Mul (math.Div (math.Sub $cum $ymin) $span) $plotH) }}
     <line class="doc-chart-cum" x1="{{ $plotX }}" y1="{{ printf "%.2f" $cy }}" x2="{{ math.Add $plotX $plotW }}" y2="{{ printf "%.2f" $cy }}"></line>
-    <text class="doc-chart-cum-label" x="{{ math.Add $plotX $plotW }}" y="{{ printf "%.2f" (math.Sub $cy 6) }}" text-anchor="end">Cumulative 3.97</text>
+    <text class="doc-chart-cum-label" x="{{ math.Add $plotX $plotW }}" y="{{ printf "%.2f" (math.Sub $cy 6) }}" text-anchor="end">Cumulative {{ printf "%.2f" $cum }}</text>
     {{ end }}
     {{ range $i, $yr := $years }}
     {{ $g := float $yr.gpa }}

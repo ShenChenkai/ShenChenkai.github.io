@@ -2365,3 +2365,31 @@ body.is-transcript .colophon { margin-top: 8px; }
   .bgm { display: none !important; }
   .doc-frame { height: 80vh; break-inside: avoid; }
 }
+
+.admin-doc-files {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  margin: 16px 0 22px;
+}
+.admin-doc-card {
+  padding: 14px 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fafbfc;
+  min-width: 0;
+}
+.admin-doc-card h3 { margin: 0 0 8px; font-size: .95rem; }
+.admin-doc-meta, .admin-doc-links { margin: 0 0 8px; font-size: .86rem; color: var(--muted); }
+.admin-doc-links a { text-decoration: underline; text-underline-offset: 2px; }
+.admin-doc-card .nav-btn { margin-top: 4px; }
+.admin-gpa-year-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px 12px;
+}
+.admin-gpa-year-grid .admin-field-span { grid-column: 1 / -1; }
+@media (max-width: 800px) {
+  .admin-doc-files,
+  .admin-gpa-year-grid { grid-template-columns: 1fr; }
+}

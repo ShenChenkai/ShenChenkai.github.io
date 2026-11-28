@@ -1,16 +1,19 @@
 {{ define "main" }}
 {{ $pdf := .Params.pdf | default "" }}
+{{ $gpa := site.Data.gpa }}
 <article class="doc-page">
   <header class="doc-head">
     <h1>{{ .Title }}</h1>
     {{ with .Params.identity }}
     <p class="doc-id">{{ . }}</p>
     {{ end }}
-    {{ with .Params.note }}
-    <p class="doc-note">{{ . }}</p>
+    {{ if .Params.note }}
+    <p class="doc-note">{{ .Params.note }}</p>
+    {{ else if and .Params.gpa $gpa }}
+    <p class="doc-note">Overall GPA is {{ printf "%.2f" (float $gpa.cumulative) }}/{{ printf "%.2f" (float ($gpa.scale | default 4.30)) }} on the 4.3 conversion scale ({{ $gpa.cumulative_credits }} credits).{{ with $gpa.remark }} {{ . }}{{ end }}{{ range $gpa.years }}{{ if .in_progress }} {{ .label }} includes only grades posted so far.{{ end }}{{ end }}</p>
     {{ end }}
-    {{ if isset .Params "gpa_years" }}
-    {{ partial "gpa-chart.html" . }}
+    {{ if and .Params.gpa $gpa }}
+    {{ partial "gpa-chart.html" $gpa }}
     {{ end }}
     {{ if $pdf }}
     <p class="doc-link"><a href="{{ $pdf | relURL }}">{{ .Params.pdf_link | default "Open the PDF" }}</a></p>

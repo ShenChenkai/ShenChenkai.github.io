@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Local writer for the unpublished y2k preview.
 
-Serves data/about.json and a privacy-limited visitor log (IP, path, time)
-on 127.0.0.1:1316 so it cannot be reached from the network.
-Does not talk to GitHub or the production Worker.
-A later Worker can take over the same /api/visits path; do not deploy from here.
+Serves data/about.json, data/gpa.json, CV/transcript PDF uploads, and a
+privacy-limited visitor log (IP, path, time) on 127.0.0.1:1316 so it cannot
+be reached from the network.
+Writes only the local worktree. Does not talk to GitHub or the production Worker.
 """
 from __future__ import annotations
 
@@ -25,7 +25,17 @@ ABOUT = ROOT / "data" / "about.json"
 VISITS = Path.home() / "Library/Application Support/taochin-y2k/visits.json"
 LEGACY_VISITS = ROOT / "data" / "visits.json"
 MAX_BODY = 256 * 1024
+MAX_PDF = 5 * 1024 * 1024
 MAX_VISITS = 2000
+GPA = ROOT / "data" / "gpa.json"
+DOC_FILES = {
+    "cv": ROOT / "static" / "files" / "cv.pdf",
+    "transcript": ROOT / "static" / "files" / "transcript.pdf",
+}
+DOC_URLS = {
+    "cv": "/files/cv.pdf",
+    "transcript": "/files/transcript.pdf",
+}
 SHANGHAI = timezone(timedelta(hours=8))
 VISITS_LOCK = threading.Lock()
 SKIP_PATHS = ("/admin", "/write")
@@ -270,6 +280,120 @@ def visits_payload():
     }
 
 
+
+DEFAULT_GPA_STATUS = "in progress · grades posted so far"
+GPA_SCALE = 4.30
+
+
+def default_gpa():
+    return {
+        "scale": GPA_SCALE,
+        "cumulative": 3.97,
+        "cumulative_credits": "111.5",
+        "remark": "First-year grades were lower and later years improved.",
+        "years": [
+            {"label": "Year 1", "span": "2024–2025", "gpa": 3.83, "detail": "57 credits"},
+            {"label": "Year 2", "span": "2025–2026", "gpa": 4.11, "detail": "46 credits"},
+            {"label": "Year 3", "span": "2026–2027", "gpa": 4.16, "detail": "8.5 credits, 4 courses", "in_progress": True, "status": DEFAULT_GPA_STATUS},
+        ],
+    }
+
+
+def _num(val, lo, hi, label):
+    try:
+        n = float(val)
+    except (TypeError, ValueError):
+        raise ValueError("%s must be a number" % label)
+    if not (lo <= n <= hi):
+        raise ValueError("%s must be between %s and %s" % (label, lo, hi))
+    return n
+
+
+def normalize_gpa(payload):
+    if not isinstance(payload, dict):
+        raise ValueError("body must be an object")
+    src = payload.get("gpa") if isinstance(payload.get("gpa"), dict) else payload
+    scale = _num(src.get("scale", GPA_SCALE), 4.3, 4.3, "scale")
+    out = {
+        "scale": GPA_SCALE,
+        "cumulative": round(_num(src.get("cumulative"), 0, scale, "cumulative GPA"), 2),
+        "cumulative_credits": text(src.get("cumulative_credits")).strip(),
+        "remark": text(src.get("remark")).replace("\r\n", "\n").strip(),
+        "years": [],
+    }
+    if not out["cumulative_credits"]:
+        raise ValueError("cumulative credits are required")
+    years = src.get("years")
+    if not isinstance(years, list) or not years:
+        raise ValueError("at least one year is required")
+    if len(years) > 8:
+        raise ValueError("too many years")
+    for i, raw in enumerate(years):
+        if not isinstance(raw, dict):
+            raise ValueError("year %s must be an object" % (i + 1))
+        in_progress = bool(raw.get("in_progress"))
+        status = text(raw.get("status")).strip()
+        if in_progress and not status:
+            status = DEFAULT_GPA_STATUS
+        year = {
+            "label": text(raw.get("label")).strip(),
+            "span": text(raw.get("span")).strip(),
+            "gpa": round(_num(raw.get("gpa"), 0, scale, "year GPA"), 2),
+            "detail": text(raw.get("detail")).strip(),
+        }
+        if not year["label"] or not year["span"] or not year["detail"]:
+            raise ValueError("year %s needs a label, span, and credit detail" % (i + 1))
+        if in_progress:
+            year["in_progress"] = True
+            year["status"] = status
+        out["years"].append(year)
+    return out
+
+
+def load_gpa():
+    if not GPA.is_file():
+        return default_gpa()
+    try:
+        data = json.loads(GPA.read_text(encoding="utf-8"))
+    except Exception:
+        return default_gpa()
+    return normalize_gpa(data)
+
+
+def save_gpa(data):
+    GPA.parent.mkdir(parents=True, exist_ok=True)
+    tmp = GPA.with_name("gpa.json.tmp")
+    tmp.write_bytes(dumps(data))
+    tmp.replace(GPA)
+
+
+def file_info(kind):
+    path = DOC_FILES[kind]
+    info = {"kind": kind, "url": DOC_URLS[kind], "path": "static/files/%s.pdf" % kind, "exists": path.is_file()}
+    if path.is_file():
+        st = path.stat()
+        info["size"] = st.st_size
+    return info
+
+
+def is_pdf(data: bytes, content_type: str) -> bool:
+    if not data.startswith(b"%PDF-"):
+        return False
+    ct = (content_type or "").split(";")[0].strip().lower()
+    if ct and ct not in ("application/pdf", "application/octet-stream"):
+        return False
+    return True
+
+
+def save_pdf(kind: str, data: bytes):
+    dest = DOC_FILES[kind]
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_name(dest.name + ".tmp")
+    tmp.write_bytes(data)
+    tmp.replace(dest)
+    return file_info(kind)
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
@@ -279,8 +403,8 @@ class Handler(BaseHTTPRequestHandler):
         if origin_ok(origin) and origin:
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Vary", "Origin")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
 
     def _send(self, code, obj, content_type="application/json; charset=utf-8"):
         body = dumps(obj) if not isinstance(obj, (bytes, bytearray)) else obj
@@ -300,7 +424,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?", 1)[0]
         if path in ("/api/health", "/health"):
-            self._send(200, {"ok": True, "file": str(ABOUT), "visits": str(VISITS)})
+            self._send(200, {"ok": True, "file": str(ABOUT), "gpa": str(GPA), "visits": str(VISITS)})
             return
         if path == "/api/about":
             try:
@@ -311,6 +435,18 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/visits":
             try:
                 self._send(200, visits_payload())
+            except Exception as e:
+                self._send(500, {"error": str(e)})
+            return
+        if path == "/api/gpa":
+            try:
+                self._send(200, {"ok": True, "source": "local", "gpa": load_gpa()})
+            except Exception as e:
+                self._send(500, {"error": str(e)})
+            return
+        if path == "/api/documents":
+            try:
+                self._send(200, {"ok": True, "source": "local", "files": {k: file_info(k) for k in DOC_FILES}})
             except Exception as e:
                 self._send(500, {"error": str(e)})
             return
@@ -355,6 +491,21 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._send(200, {"ok": True, "visit": event})
             return
+        if path == "/api/gpa":
+            payload = self._read_json()
+            if payload is None:
+                return
+            try:
+                gpa = normalize_gpa(payload)
+                save_gpa(gpa)
+            except ValueError as e:
+                self._send(400, {"error": str(e)})
+                return
+            except Exception as e:
+                self._send(500, {"error": str(e)})
+                return
+            self._send(200, {"ok": True, "source": "local", "gpa": gpa})
+            return
         if path != "/api/about":
             self._send(404, {"error": "not found"})
             return
@@ -372,13 +523,59 @@ class Handler(BaseHTTPRequestHandler):
             return
         self._send(200, {"ok": True, "about": about})
 
+    def do_PUT(self):
+        path = self.path.split("?", 1)[0]
+        if path == "/api/gpa":
+            payload = self._read_json()
+            if payload is None:
+                return
+            try:
+                gpa = normalize_gpa(payload)
+                save_gpa(gpa)
+            except ValueError as e:
+                self._send(400, {"error": str(e)})
+                return
+            except Exception as e:
+                self._send(500, {"error": str(e)})
+                return
+            self._send(200, {"ok": True, "source": "local", "gpa": gpa})
+            return
+        if path.startswith("/api/documents/"):
+            kind = path.rsplit("/", 1)[-1]
+            if kind not in DOC_FILES:
+                self._send(404, {"error": "unknown document"})
+                return
+            try:
+                length = int(self.headers.get("Content-Length") or "0")
+            except ValueError:
+                self._send(400, {"error": "bad content length"})
+                return
+            if length <= 0:
+                self._send(400, {"error": "empty file"})
+                return
+            if length > MAX_PDF:
+                self._send(413, {"error": "PDF too large (max 5 MB)"})
+                return
+            data = self.rfile.read(length)
+            if not is_pdf(data, self.headers.get("Content-Type") or ""):
+                self._send(400, {"error": "only a PDF file is accepted"})
+                return
+            try:
+                info = save_pdf(kind, data)
+            except Exception as e:
+                self._send(500, {"error": str(e)})
+                return
+            self._send(200, {"ok": True, "source": "local", "file": info})
+            return
+        self._send(404, {"error": "not found"})
+
 
 def main():
     if not ABOUT.is_file():
         sys.stderr.write("missing %s\n" % ABOUT)
         sys.exit(1)
     server = ThreadingHTTPServer((HOST, PORT), Handler)
-    sys.stderr.write("local about admin on http://%s:%s  (about %s, visits %s)\n" % (HOST, PORT, ABOUT, VISITS))
+    sys.stderr.write("local about admin on http://%s:%s  (about %s, gpa %s, visits %s)\n" % (HOST, PORT, ABOUT, GPA, VISITS))
     try:
         server.serve_forever()
     except KeyboardInterrupt:

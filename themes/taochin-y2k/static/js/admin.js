@@ -12,6 +12,9 @@
     if (id === "visits" && window.AdminVisits && typeof window.AdminVisits.load === "function") {
       window.AdminVisits.load();
     }
+    if (id === "docs" && window.AdminDocs && typeof window.AdminDocs.load === "function") {
+      window.AdminDocs.load();
+    }
   }
 
   tabs.forEach((t) => t.addEventListener("click", () => showTab(t.dataset.tab, true)));
@@ -890,4 +893,232 @@
 
   if ($("btn-visits-reload")) $("btn-visits-reload").addEventListener("click", load);
   window.AdminVisits = { load };
+})();
+
+
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const LOCAL = "http://127.0.0.1:1316";
+  const DEFAULT_WORKER = "https://music-admin.shenck.workers.dev";
+  const DEFAULT_STATUS = "in progress · grades posted so far";
+
+  function isLocalPreview() {
+    const host = location.hostname;
+    return host === "127.0.0.1" || host === "localhost";
+  }
+
+  function docsBase() {
+    if (isLocalPreview()) return LOCAL;
+    const el = $("worker-url");
+    return ((el && el.value) || DEFAULT_WORKER).replace(/\/+$/, "");
+  }
+
+  function docsHeaders(extra) {
+    const headers = Object.assign({ "Accept": "application/json" }, extra || {});
+    if (!isLocalPreview()) {
+      const el = $("admin-pwd");
+      let pwd = (el && el.value) || "";
+      if (!pwd) {
+        try { pwd = sessionStorage.getItem("music_admin_pwd") || ""; } catch (e) { pwd = ""; }
+      }
+      if (pwd) headers.Authorization = "Bearer " + pwd;
+    }
+    return headers;
+  }
+
+  function setStatus(id, msg, ok) {
+    const el = $(id);
+    if (!el) return;
+    el.hidden = !msg;
+    el.textContent = msg || "";
+    el.classList.toggle("ok", !!ok);
+  }
+
+  function fmtSize(n) {
+    if (!n && n !== 0) return "";
+    if (n < 1024) return n + " B";
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+    return (n / (1024 * 1024)).toFixed(1) + " MB";
+  }
+
+  async function docsApi(path, opts) {
+    opts = opts || {};
+    opts.headers = docsHeaders(opts.headers);
+    const res = await fetch(docsBase() + path, opts);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+    return data;
+  }
+
+  function fillMeta(kind, info) {
+    const el = $("docs-" + kind + "-meta");
+    if (!el) return;
+    if (!info || !info.exists) {
+      el.textContent = "工作区里还没有这个 PDF。";
+      return;
+    }
+    el.textContent = "当前文件 " + (info.path || ("static/files/" + kind + ".pdf")) + (info.size ? " · " + fmtSize(info.size) : "");
+  }
+
+  function yearRow(data) {
+    const wrap = document.createElement("div");
+    wrap.className = "admin-repeat-item";
+    data = data || {};
+    const inProg = !!data.in_progress;
+    wrap.innerHTML =
+      '<div class="admin-repeat-head"><strong class="gpa-year-title">学年</strong>' +
+      '<button type="button" class="admin-btn-ghost admin-btn-small gpa-year-del">删除</button></div>' +
+      '<div class="admin-gpa-year-grid">' +
+      '<label class="admin-field"><span>名称（英文）</span><input type="text" data-f="label"></label>' +
+      '<label class="admin-field"><span>学年</span><input type="text" data-f="span"></label>' +
+      '<label class="admin-field"><span>GPA</span><input type="text" inputmode="decimal" data-f="gpa"></label>' +
+      '<label class="admin-field"><span>学分说明（英文）</span><input type="text" data-f="detail"></label>' +
+      '<label class="admin-check admin-field-span"><input type="checkbox" data-f="in_progress"' + (inProg ? " checked" : "") + '><span>进行中（仅已公布成绩）</span></label>' +
+      '<label class="admin-field admin-field-span gpa-status-field"><span>进行中说明（英文）</span><input type="text" data-f="status"></label>' +
+      "</div>";
+    wrap.querySelector('[data-f="label"]').value = data.label || "";
+    wrap.querySelector('[data-f="span"]').value = data.span || "";
+    wrap.querySelector('[data-f="gpa"]').value = data.gpa != null ? data.gpa : "";
+    wrap.querySelector('[data-f="detail"]').value = data.detail || "";
+    wrap.querySelector('[data-f="status"]').value = data.status || (inProg ? DEFAULT_STATUS : "");
+    const box = wrap.querySelector('[data-f="in_progress"]');
+    const statusField = wrap.querySelector(".gpa-status-field");
+    function sync() {
+      statusField.hidden = !box.checked;
+      if (box.checked && !wrap.querySelector('[data-f="status"]').value) {
+        wrap.querySelector('[data-f="status"]').value = DEFAULT_STATUS;
+      }
+    }
+    box.addEventListener("change", sync);
+    sync();
+    wrap.querySelector(".gpa-year-del").addEventListener("click", () => {
+      wrap.remove();
+      relabelYears();
+    });
+    return wrap;
+  }
+
+  function relabelYears() {
+    const box = $("gpa-years");
+    if (!box) return;
+    Array.from(box.children).forEach((item, i) => {
+      const title = item.querySelector(".gpa-year-title");
+      if (title) title.textContent = "学年 " + (i + 1);
+    });
+  }
+
+  function fillGpa(gpa) {
+    gpa = gpa || {};
+    $("gpa-cumulative").value = gpa.cumulative != null ? gpa.cumulative : "";
+    $("gpa-scale").value = "4.30";
+    $("gpa-credits").value = gpa.cumulative_credits || "";
+    $("gpa-remark").value = gpa.remark || "";
+    const box = $("gpa-years");
+    box.innerHTML = "";
+    const years = Array.isArray(gpa.years) && gpa.years.length ? gpa.years : [{}];
+    years.forEach((y) => box.append(yearRow(y)));
+    relabelYears();
+  }
+
+  function readGpa() {
+    const years = Array.from($("gpa-years").querySelectorAll(".admin-repeat-item")).map((item) => {
+      const val = (name) => (item.querySelector('[data-f="' + name + '"]')?.value || "").trim();
+      const row = {
+        label: val("label"),
+        span: val("span"),
+        gpa: val("gpa"),
+        detail: val("detail"),
+      };
+      const box = item.querySelector('[data-f="in_progress"]');
+      if (box && box.checked) {
+        row.in_progress = true;
+        row.status = val("status") || DEFAULT_STATUS;
+      }
+      return row;
+    });
+    return {
+      scale: 4.30,
+      cumulative: $("gpa-cumulative").value,
+      cumulative_credits: $("gpa-credits").value,
+      remark: $("gpa-remark").value,
+      years,
+    };
+  }
+
+  async function load() {
+    const offline = $("docs-offline");
+    try {
+      const files = await docsApi("/api/documents");
+      const gpa = await docsApi("/api/gpa");
+      if (offline) offline.hidden = true;
+      fillMeta("cv", files.files && files.files.cv);
+      fillMeta("transcript", files.files && files.files.transcript);
+      fillGpa(gpa.gpa);
+    } catch (e) {
+      if (offline) {
+        offline.hidden = false;
+        offline.textContent = isLocalPreview()
+          ? ("本机编辑服务未开启或连不上（" + e.message + "）。请确认 1316 已打开。")
+          : ("文档服务连不上（" + e.message + "）。");
+      }
+    }
+  }
+
+  async function upload(kind) {
+    const input = $("docs-" + kind + "-file");
+    const status = "docs-" + kind + "-status";
+    const file = input && input.files && input.files[0];
+    if (!file) {
+      setStatus(status, "请先选择一个 PDF 文件。", false);
+      return;
+    }
+    if (file.type && file.type !== "application/pdf") {
+      setStatus(status, "只接受 PDF 文件。", false);
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setStatus(status, "文件过大（最大 5 MB）。", false);
+      return;
+    }
+    setStatus(status, "正在上传…", true);
+    try {
+      const buf = await file.arrayBuffer();
+      const data = await docsApi("/api/documents/" + kind, {
+        method: "PUT",
+        headers: docsHeaders({ "Content-Type": "application/pdf" }),
+        body: buf,
+      });
+      fillMeta(kind, data.file);
+      input.value = "";
+      setStatus(status, "已保存到本机工作区。刷新预览页即可看到。", true);
+    } catch (e) {
+      setStatus(status, "上传失败：" + e.message, false);
+    }
+  }
+
+  async function saveGpa(event) {
+    event.preventDefault();
+    setStatus("gpa-status", "正在保存…", true);
+    try {
+      const data = await docsApi("/api/gpa", {
+        method: "PUT",
+        headers: docsHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ gpa: readGpa() }),
+      });
+      fillGpa(data.gpa);
+      setStatus("gpa-status", "GPA 已保存。刷新成绩单预览页即可看到图表更新。", true);
+    } catch (e) {
+      setStatus("gpa-status", "保存失败：" + e.message, false);
+    }
+  }
+
+  if ($("docs-cv-upload")) $("docs-cv-upload").addEventListener("click", () => upload("cv"));
+  if ($("docs-transcript-upload")) $("docs-transcript-upload").addEventListener("click", () => upload("transcript"));
+  if ($("gpa-add-year")) $("gpa-add-year").addEventListener("click", () => {
+    $("gpa-years").append(yearRow({}));
+    relabelYears();
+  });
+  if ($("docs-gpa-form")) $("docs-gpa-form").addEventListener("submit", saveGpa);
+  window.AdminDocs = { load };
+  if ($("pane-docs") && !$("pane-docs").hidden) load();
 })();
