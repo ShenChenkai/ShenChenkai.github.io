@@ -2228,7 +2228,12 @@ body.is-write .stage { padding: 0; }
 
 
 /* document pages: unlisted CV / transcript (not in nav) */
-.doc-page { padding: 6px 0 36px; min-width: 0; }
+.doc-page {
+  padding: 6px 0 36px;
+  min-width: 0;
+  max-width: 860px;
+  margin-inline: auto;
+}
 body.is-cv .desk,
 body.is-transcript .desk { padding-top: 12px; }
 body.is-cv .sheet,
@@ -2236,36 +2241,40 @@ body.is-transcript .sheet { padding-top: 28px; }
 body.is-cv .colophon,
 body.is-transcript .colophon { margin-top: 8px; }
 .doc-head h1 {
-  font-size: 1.28rem;
-  font-weight: 600;
+  font-size: 1.75rem;
+  font-weight: 700;
   letter-spacing: 0;
-  padding-bottom: 8px;
+  line-height: 1.25;
+  padding-bottom: 14px;
   border-bottom: 1px solid var(--line);
 }
 .doc-id {
-  margin-top: 10px;
-  font-size: .95rem;
-  color: var(--muted);
-}
-.doc-note {
-  margin: 14px 0 0;
-  max-width: 62ch;
-  font-size: 1.02rem;
-  line-height: 1.7;
-}
-.doc-link { margin: 16px 0 0; font-size: .92rem; }
-.doc-link a { text-decoration: underline; text-underline-offset: 3px; }
-.doc-chart { margin: 22px auto 4px; max-width: 680px; }
-.doc-chart-cap {
-  margin: 0 0 10px;
-  font-size: .86rem;
+  margin-top: 18px;
+  font-size: 1.05rem;
   line-height: 1.5;
-  color: var(--muted);
+  color: #3a4248;
+}
+.doc-note,
+.doc-notes {
+  margin: 18px 0 0;
+  font-size: 1.1rem;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.doc-notes p + p { margin-top: 0.7em; }
+.doc-link { margin: 20px 0 0; font-size: 1rem; }
+.doc-link a { text-decoration: underline; text-underline-offset: 3px; }
+.doc-chart { margin: 28px 0 8px; max-width: none; }
+.doc-chart-cap {
+  margin: 0 0 14px;
+  font-size: 1.02rem;
+  line-height: 1.5;
+  color: #3a4248;
 }
 .doc-chart-svg {
   display: block;
   width: 100%;
-  max-width: 680px;
+  max-width: none;
   margin-inline: auto;
   height: auto;
   color: var(--ink);
@@ -2275,8 +2284,8 @@ body.is-transcript .colophon { margin-top: 8px; }
 .doc-chart-grid { stroke: var(--line); stroke-width: 1; }
 .doc-chart-grid.is-base { stroke: var(--ink); stroke-width: 1.25; opacity: .45; }
 .doc-chart-tick {
-  fill: var(--muted);
-  font-size: 11px;
+  fill: #3a4248;
+  font-size: 12px;
 }
 .doc-chart-tick.is-base { fill: var(--ink); font-weight: 600; }
 .doc-chart-cum {
@@ -2287,7 +2296,7 @@ body.is-transcript .colophon { margin-top: 8px; }
 }
 .doc-chart-cum-label {
   fill: var(--accent);
-  font-size: 11px;
+  font-size: 12px;
 }
 .doc-chart-col { outline: none; }
 .doc-chart-hit { fill: transparent; cursor: default; }
@@ -2300,17 +2309,17 @@ body.is-transcript .colophon { margin-top: 8px; }
 #doc-chart-hatch line { stroke: var(--accent); }
 .doc-chart-val {
   fill: var(--ink);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 .doc-chart-label {
   fill: var(--ink);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 .doc-chart-sub {
-  fill: var(--muted);
-  font-size: 10.5px;
+  fill: #3a4248;
+  font-size: 12px;
 }
 .doc-chart-bar {
   transform-box: fill-box;
@@ -2331,12 +2340,12 @@ body.is-transcript .colophon { margin-top: 8px; }
 .doc-chart-col:focus-visible .doc-chart-tip { opacity: 1; }
 .doc-chart-tip-gpa {
   fill: var(--ink);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 .doc-chart-tip-cr {
-  fill: var(--muted);
-  font-size: 10.5px;
+  fill: #3a4248;
+  font-size: 11.5px;
 }
 @keyframes doc-bar-grow {
   from { transform: scaleY(0); }

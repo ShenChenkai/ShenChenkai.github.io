@@ -10,7 +10,13 @@
     {{ if .Params.note }}
     <p class="doc-note">{{ .Params.note }}</p>
     {{ else if and .Params.gpa $gpa }}
-    <p class="doc-note">Overall GPA is {{ printf "%.2f" (float $gpa.cumulative) }}/{{ printf "%.2f" (float ($gpa.scale | default 4.30)) }} on the 4.3 conversion scale ({{ $gpa.cumulative_credits }} credits).{{ with $gpa.remark }} {{ . }}{{ end }}{{ range $gpa.years }}{{ if .in_progress }} {{ .label }} includes only grades posted so far.{{ end }}{{ end }}</p>
+    <div class="doc-notes">
+      <p>Overall GPA is {{ printf "%.2f" (float $gpa.cumulative) }}/{{ printf "%.2f" (float ($gpa.scale | default 4.30)) }} on the 4.3 conversion scale ({{ $gpa.cumulative_credits }} credits).</p>
+      {{ with $gpa.remark }}<p>{{ . }}</p>{{ end }}
+      {{ range $gpa.years }}{{ if .in_progress }}
+      <p>{{ .label }} includes only grades posted so far.</p>
+      {{ end }}{{ end }}
+    </div>
     {{ end }}
     {{ if and .Params.gpa $gpa }}
     {{ partial "gpa-chart.html" $gpa }}

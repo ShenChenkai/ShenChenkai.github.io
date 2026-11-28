@@ -19,7 +19,7 @@
 {{ $ticks := slice 3.0 3.5 4.0 $ymax }}
 <figure class="doc-chart">
   <figcaption class="doc-chart-cap">Yearly GPA on the 4.3 conversion scale. The vertical axis runs from 3.0 to 4.30 (it does not start at 0). Cumulative GPA is {{ printf "%.2f" $cum }}/{{ printf "%.2f" $ymax }} ({{ $credits }} credits).</figcaption>
-  <svg class="doc-chart-svg" viewBox="0 0 680 380" role="img" aria-labelledby="gpa-chart-title gpa-chart-desc">
+  <svg class="doc-chart-svg" viewBox="0 0 680 430" role="img" aria-labelledby="gpa-chart-title gpa-chart-desc">
     <title id="gpa-chart-title">Yearly GPA, 4.3 conversion scale</title>
     <desc id="gpa-chart-desc">Vertical axis from 3.0 to 4.30.{{ range $years }} {{ .label }} ({{ .span }}) {{ printf "%.2f" (float .gpa) }}, {{ .detail }}{{ if .in_progress }} ({{ .status | default "in progress · grades posted so far" }}){{ end }}.{{ end }} Cumulative GPA {{ printf "%.2f" $cum }} from {{ $credits }} credits.</desc>
     <defs>
@@ -37,7 +37,7 @@
     {{ if $cum }}
     {{ $cy := math.Sub $plotBottom (math.Mul (math.Div (math.Sub $cum $ymin) $span) $plotH) }}
     <line class="doc-chart-cum" x1="{{ $plotX }}" y1="{{ printf "%.2f" $cy }}" x2="{{ math.Add $plotX $plotW }}" y2="{{ printf "%.2f" $cy }}"></line>
-    <text class="doc-chart-cum-label" x="{{ math.Add $plotX $plotW }}" y="{{ printf "%.2f" (math.Sub $cy 6) }}" text-anchor="end">Cumulative {{ printf "%.2f" $cum }}</text>
+    <text class="doc-chart-cum-label" x="{{ math.Add $plotX 8 }}" y="{{ printf "%.2f" (math.Sub $cy 14) }}" text-anchor="start">Cumulative {{ printf "%.2f" $cum }}</text>
     {{ end }}
     {{ range $i, $yr := $years }}
     {{ $g := float $yr.gpa }}
@@ -78,11 +78,15 @@
         <text class="doc-chart-tip-gpa" x="0" y="0">{{ printf "%.2f" $g }} / 4.30</text>
         <text class="doc-chart-tip-cr" x="0" y="14">{{ $yr.detail }}{{ if $yr.in_progress }} · in progress{{ end }}</text>
       </g>
-      <text class="doc-chart-label" x="{{ printf "%.2f" $cx }}" y="{{ math.Add $plotBottom 18 }}" text-anchor="middle">{{ $yr.label }}</text>
-      <text class="doc-chart-sub" x="{{ printf "%.2f" $cx }}" y="{{ math.Add $plotBottom 34 }}" text-anchor="middle">{{ $yr.span }}</text>
-      <text class="doc-chart-sub" x="{{ printf "%.2f" $cx }}" y="{{ math.Add $plotBottom 50 }}" text-anchor="middle">{{ $yr.detail }}</text>
+      <text class="doc-chart-label" x="{{ printf "%.2f" $cx }}" y="{{ math.Add $plotBottom 26 }}" text-anchor="middle">{{ $yr.label }}</text>
+      <text class="doc-chart-sub" x="{{ printf "%.2f" $cx }}" y="{{ math.Add $plotBottom 48 }}" text-anchor="middle">{{ $yr.span }}</text>
+      <text class="doc-chart-sub" x="{{ printf "%.2f" $cx }}" y="{{ math.Add $plotBottom 70 }}" text-anchor="middle">{{ $yr.detail }}</text>
       {{ if $yr.in_progress }}
-      <text class="doc-chart-sub is-progress" x="{{ printf "%.2f" $cx }}" y="{{ math.Add $plotBottom 66 }}" text-anchor="middle">{{ $yr.status }}</text>
+      {{ $status := $yr.status | default "in progress · grades posted so far" }}
+      {{ $statusParts := split $status " · " }}
+      {{ range $si, $sp := $statusParts }}
+      <text class="doc-chart-sub is-progress" x="{{ printf "%.2f" $cx }}" y="{{ math.Add $plotBottom (math.Add 94 (math.Mul $si 20)) }}" text-anchor="middle">{{ $sp }}</text>
+      {{ end }}
       {{ end }}
     </g>
     {{ end }}
