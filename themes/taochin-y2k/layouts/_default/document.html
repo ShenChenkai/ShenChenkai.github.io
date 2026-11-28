@@ -4,6 +4,7 @@
 <article class="doc-page">
   <header class="doc-head">
     <h1>{{ .Title }}</h1>
+    <p class="doc-name">{{ .Params.name | default "Chenkai Shen" }}</p>
     {{ with .Params.identity }}
     <p class="doc-id">{{ . }}</p>
     {{ end }}

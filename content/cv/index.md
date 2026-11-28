@@ -1,7 +1,8 @@
 ---
-title: "Curriculum Vitae · Chenkai Shen"
+title: "Curriculum Vitae"
+name: "Chenkai Shen"
 layout: "document"
 pdf: "/files/cv.pdf"
 pdf_link: "Open the CV as a PDF"
-identity: "Chenkai Shen · B.Eng. Biomedical Engineering · Zhejiang University · expected 2028"
+identity: "B.Eng. Biomedical Engineering · Zhejiang University · expected 2028"
 ---

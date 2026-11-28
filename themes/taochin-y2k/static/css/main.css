@@ -2229,7 +2229,7 @@ body.is-write .stage { padding: 0; }
 
 /* document pages: unlisted CV / transcript (not in nav) */
 .doc-page {
-  padding: 6px 0 36px;
+  padding: 48px 0 36px;
   min-width: 0;
   max-width: 860px;
   margin-inline: auto;
@@ -2245,7 +2245,18 @@ body.is-transcript .colophon { margin-top: 8px; }
   font-weight: 700;
   letter-spacing: 0;
   line-height: 1.25;
-  padding-bottom: 14px;
+  text-align: center;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+.doc-name {
+  margin-top: 10px;
+  font-size: 1.05rem;
+  font-weight: 500;
+  line-height: 1.5;
+  color: #3a4248;
+  text-align: center;
+  padding-bottom: 16px;
   border-bottom: 1px solid var(--line);
 }
 .doc-id {
