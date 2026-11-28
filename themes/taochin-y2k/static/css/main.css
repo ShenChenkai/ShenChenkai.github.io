@@ -2255,7 +2255,7 @@ body.is-transcript .colophon { margin-top: 8px; }
 }
 .doc-link { margin: 16px 0 0; font-size: .92rem; }
 .doc-link a { text-decoration: underline; text-underline-offset: 3px; }
-.doc-chart { margin: 22px 0 4px; }
+.doc-chart { margin: 22px auto 4px; max-width: 680px; }
 .doc-chart-cap {
   margin: 0 0 10px;
   font-size: .86rem;
@@ -2266,6 +2266,7 @@ body.is-transcript .colophon { margin-top: 8px; }
   display: block;
   width: 100%;
   max-width: 680px;
+  margin-inline: auto;
   height: auto;
   color: var(--ink);
   font-family: var(--font);
