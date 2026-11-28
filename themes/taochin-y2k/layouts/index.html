@@ -1,14 +1,24 @@
 {{ define "main" }}
 {{ $albums := .Site.Data.music.albums | default slice }}
 {{ $posts := .Site.Data.thoughts.posts | default slice }}
+{{ $feed := slice }}
+{{ range $posts }}{{ $feed = $feed | append . }}{{ end }}
+{{ if isset .Site.Data "life" }}
+  {{ range .Site.Data.life.posts | default slice }}
+    {{ $feed = $feed | append (dict "id" .id "type" "short" "date" .date "title" "" "body" .text "images" .images) }}
+  {{ end }}
+{{ end }}
+{{ $feed = sort $feed "date" "desc" }}
 {{ $latest := false }}
-{{ if $posts }}{{ $latest = index $posts 0 }}{{ end }}
-{{ $photos := slice
-  (dict "src" ("images/photos/sea.jpg" | relURL) "n" "01")
-  (dict "src" ("images/photos/city.jpg" | relURL) "n" "02")
-  (dict "src" ("images/photos/window.jpg" | relURL) "n" "03")
-  (dict "src" ("images/photos/night.jpg" | relURL) "n" "04")
-}}
+{{ if $feed }}{{ $latest = index $feed 0 }}{{ end }}
+{{ $photoItems := slice }}
+{{ range (partial "album-groups.html" .) }}
+  {{ $line := index (split (replaceRE "\r\n" "\n" (.text | default "")) "\n") 0 | strings.TrimSpace }}
+  {{ range .images }}
+    {{ $photoItems = $photoItems | append (dict "src" . "caption" $line) }}
+  {{ end }}
+{{ end }}
+{{ $photos := first 6 $photoItems }}
 
 {{ $about := .Site.Data.about }}
 <section class="about" id="space">
@@ -137,7 +147,7 @@
     {{ if $latest }}
       {{ $t := time.AsTime $latest.date }}
       {{ $sh := $t.UTC.Add (time.ParseDuration "8h") }}
-      <p class="tease-kicker">{{ if $.Site.Data.thoughts.sample }}{{ partial "i18n.html" (dict "zh" "试样 · " "en" "Sample · ") }}{{ end }}{{ $sh.Format "2006-01-02" }}{{ with $latest.title }} · {{ . }}{{ end }}</p>
+      <p class="tease-kicker">{{ $sh.Format "2006-01-02" }}{{ with $latest.title }} · {{ . }}{{ end }}</p>
       <div class="tease-excerpt">{{ $latest.body | replaceRE "(?s)\n.*" "" | plainify }}</div>
     {{ else }}
       <p class="tease-excerpt">{{ partial "i18n.html" (dict "zh" "这里还没有想法。" "en" "No thoughts here yet.") }}</p>
@@ -182,15 +192,19 @@
     <h2>{{ partial "i18n.html" (dict "zh" "相册" "en" "Photos") }}</h2>
     <a class="tease-go" href="{{ "photos/" | relURL }}">{{ partial "i18n.html" (dict "zh" "去相册 »" "en" "Photos »") }}</a>
   </div>
+  {{ if $photos }}
   <ul class="scatter">
     {{ range $i, $p := $photos }}
     <li style="--tilt: {{ if eq (mod $i 4) 0 }}-8deg{{ else if eq (mod $i 4) 1 }}5deg{{ else if eq (mod $i 4) 2 }}-3deg{{ else }}7deg{{ end }}; --shift: {{ if eq (mod $i 4) 0 }}-8px{{ else if eq (mod $i 4) 1 }}12px{{ else if eq (mod $i 4) 2 }}18px{{ else }}-4px{{ end }}">
       <figure class="polaroid polaroid-sm">
-        <img src="{{ $p.src | safeURL }}" alt="试样照片" loading="lazy" data-i18n-alt-zh="试样照片" data-i18n-alt-en="Sample photo">
-        <figcaption>{{ partial "i18n.html" (dict "zh" (printf "试样 %s" $p.n) "en" (printf "Sample %s" $p.n)) }}</figcaption>
+        <img src="{{ $p.src | safeURL }}" alt="{{ $p.caption }}" loading="lazy">
+        {{ with $p.caption }}<figcaption>{{ . }}</figcaption>{{ end }}
       </figure>
     </li>
     {{ end }}
   </ul>
+  {{ else }}
+  <p class="empty">{{ partial "i18n.html" (dict "zh" "还没有照片。" "en" "No photos yet.") }}</p>
+  {{ end }}
 </section>
 {{ end }}

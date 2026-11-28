@@ -36,6 +36,7 @@
         <button type="button" role="tab" data-tab="docs" aria-selected="false" aria-controls="pane-docs" id="tab-docs">CV / 成绩单</button>
         <button type="button" role="tab" data-tab="music" aria-selected="false" aria-controls="pane-music" id="tab-music">音乐</button>
         <button type="button" role="tab" data-tab="thoughts" aria-selected="false" aria-controls="pane-thoughts" id="tab-thoughts">想法</button>
+        <button type="button" role="tab" data-tab="notes" aria-selected="false" aria-controls="pane-notes" id="tab-notes">技术</button>
         <button type="button" role="tab" data-tab="guestbook" aria-selected="false" aria-controls="pane-guestbook" id="tab-guestbook">留言</button>
         <button type="button" role="tab" data-tab="visits" aria-selected="false" aria-controls="pane-visits" id="tab-visits">访客</button>
       </nav>
@@ -243,6 +244,55 @@
       </div>
     </section>
 
+    <section class="admin-pane" id="pane-notes" data-pane="notes" role="tabpanel" aria-labelledby="tab-notes" hidden>
+      <div class="admin-panel admin-worker-body" id="box-notes">
+        <h2>技术笔记</h2>
+        <p class="admin-field-hint">笔记保存在仓库的 <code>content/tech/</code>，由 Worker 写入 GitHub。线上保存会提交到 main 并可能触发 Pages。请不要在未打算发布时保存。</p>
+        <div class="admin-row">
+          <label class="admin-field"><span>分类</span>
+            <select id="notes-category"></select>
+          </label>
+        </div>
+        <div class="admin-row admin-row--head admin-subhead">
+          <h3>新分类</h3>
+        </div>
+        <div class="admin-detect-fields">
+          <label class="admin-field"><span>分类名称</span><input type="text" id="notes-cat-title" placeholder="例如：临床实习"></label>
+          <label class="admin-field"><span>路径 slug</span><input type="text" id="notes-cat-slug" placeholder="clinical" autocomplete="off"></label>
+        </div>
+        <div class="admin-actions">
+          <button class="admin-btn-ghost" type="button" id="btn-notes-add-cat">添加分类</button>
+        </div>
+
+        <div class="admin-row admin-row--head admin-subhead">
+          <h3>该分类下的笔记</h3>
+          <button class="admin-btn-ghost" type="button" id="btn-notes-reload">刷新</button>
+        </div>
+        <div class="admin-scroll-list">
+          <ol class="admin-list" id="notes-list"></ol>
+        </div>
+
+        <form id="notes-form">
+          <input type="hidden" id="notes-editing">
+          <div class="admin-detect-fields">
+            <label class="admin-field admin-field-span"><span>标题</span><input type="text" id="notes-title" required></label>
+            <label class="admin-field"><span>路径 slug（新建时填写）</span><input type="text" id="notes-slug" placeholder="mri" autocomplete="off"></label>
+            <label class="admin-field"><span>日期</span><input type="date" id="notes-date"></label>
+          </div>
+          <label class="admin-check"><input type="checkbox" id="notes-draft"><span>草稿（站点构建时不发布）</span></label>
+          <label class="admin-field"><span>正文（Markdown）</span>
+            <textarea id="notes-body" rows="14" placeholder="写笔记…"></textarea>
+          </label>
+          <div class="admin-actions">
+            <button class="nav-btn nav-btn-submit" type="submit" id="btn-notes-save">保存笔记</button>
+            <button class="admin-btn-ghost" type="button" id="btn-notes-new">写新一篇</button>
+            <button class="admin-btn-ghost" type="button" id="btn-notes-delete">删除这篇</button>
+          </div>
+          <p class="admin-status" id="notes-status" hidden></p>
+        </form>
+      </div>
+    </section>
+
     <section class="admin-pane" id="pane-guestbook" data-pane="guestbook" role="tabpanel" aria-labelledby="tab-guestbook" hidden>
       <div class="admin-panel admin-worker-body" id="box-guestbook">
         <h2>留言</h2>
@@ -295,5 +345,5 @@
 {{ end }}
 
 {{ define "scripts" }}
-<script src="{{ "js/admin.js" | relURL }}?v=6" defer></script>
+<script src="{{ "js/admin.js" | relURL }}?v=7" defer></script>
 {{ end }}

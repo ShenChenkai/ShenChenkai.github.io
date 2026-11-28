@@ -1,23 +1,33 @@
 {{ define "main" }}
-{{ $photos := slice
-  (dict "src" ("images/photos/sea.jpg" | relURL) "n" "01")
-  (dict "src" ("images/photos/city.jpg" | relURL) "n" "02")
-  (dict "src" ("images/photos/window.jpg" | relURL) "n" "03")
-  (dict "src" ("images/photos/night.jpg" | relURL) "n" "04")
-}}
+{{ $groups := partial "album-groups.html" . }}
 <header class="room-head">
   <h1>{{ partial "i18n.html" (dict "zh" "相册" "en" "Photos") }}</h1>
 </header>
+{{ if $groups }}
 <div class="album-page">
-  <ul class="album-spread">
-    {{ range $i, $p := $photos }}
-    <li>
-      <figure class="polaroid polaroid-lg" style="--tilt: {{ if eq (mod $i 2) 0 }}-1.4deg{{ else }}1.6deg{{ end }}">
-        <img src="{{ $p.src | safeURL }}" alt="试样照片" loading="lazy" data-i18n-alt-zh="试样照片" data-i18n-alt-en="Sample photo">
-        <figcaption>{{ partial "i18n.html" (dict "zh" (printf "试样 %s" $p.n) "en" (printf "Sample %s" $p.n)) }}</figcaption>
-      </figure>
-    </li>
-    {{ end }}
-  </ul>
+  {{ range $g := $groups }}
+  {{ $t := time.AsTime $g.date }}
+  {{ $sh := $t.UTC.Add (time.ParseDuration "8h") }}
+  <section class="album-group">
+    <header class="album-group-head">
+      <time datetime="{{ $g.date }}" title="上海时间">{{ $sh.Format "2006-01-02" }}</time>
+      {{ with $g.text }}
+      <p class="album-group-text">{{ . }}</p>
+      {{ end }}
+    </header>
+    <ul class="album-spread">
+      {{ range $i, $src := $g.images }}
+      <li>
+        <figure class="polaroid polaroid-lg" style="--tilt: {{ if eq (mod $i 2) 0 }}-1.4deg{{ else }}1.6deg{{ end }}">
+          <img src="{{ $src | safeURL }}" alt="" loading="lazy">
+        </figure>
+      </li>
+      {{ end }}
+    </ul>
+  </section>
+  {{ end }}
 </div>
+{{ else }}
+  <p class="empty">{{ partial "i18n.html" (dict "zh" "还没有照片。" "en" "No photos yet.") }}</p>
+{{ end }}
 {{ end }}

@@ -1,0 +1,25 @@
+{{/* Real Life (and thought) photos from Worker-backed JSON. No stand-ins. */}}
+{{ $groups := slice }}
+{{ if isset site.Data "life" }}
+  {{ range site.Data.life.posts | default slice }}
+    {{ if .images }}
+      {{ $groups = $groups | append (dict "id" .id "date" .date "text" (.text | default "") "images" .images) }}
+    {{ end }}
+  {{ end }}
+{{ end }}
+{{ if isset site.Data "thoughts" }}
+  {{ range site.Data.thoughts.posts | default slice }}
+    {{ $imgs := slice }}
+    {{ range (.images | default slice) }}
+      {{ if and . (not (strings.Contains (printf "%s" .) "picsum.photos")) }}
+        {{ $imgs = $imgs | append . }}
+      {{ end }}
+    {{ end }}
+    {{ if $imgs }}
+      {{ $text := .body | default "" }}
+      {{ with .title }}{{ if . }}{{ $text = printf "%s\n\n%s" . $text }}{{ end }}{{ end }}
+      {{ $groups = $groups | append (dict "id" .id "date" .date "text" $text "images" $imgs) }}
+    {{ end }}
+  {{ end }}
+{{ end }}
+{{ return (sort $groups "date" "desc") }}

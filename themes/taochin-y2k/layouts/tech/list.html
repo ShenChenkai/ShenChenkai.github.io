@@ -11,10 +11,7 @@
   {{ if not $cover }}
     {{ with .Resources.GetMatch "cover*" }}{{ $cover = .RelPermalink }}{{ end }}
   {{ end }}
-  {{ if not $cover }}
-    {{ $covers := slice "images/photos/sea.jpg" "images/photos/city.jpg" "images/photos/window.jpg" "images/photos/night.jpg" }}
-    {{ $cover = index $covers (mod (hash.FNV32a .Path) 4) }}
-  {{ end }}
+  {{/* no stand-in photos as category covers */}}
   {{ $secEn := .Params.title_en | default .Title }}
   <li>
     <a class="tech-card" href="{{ .RelPermalink }}">

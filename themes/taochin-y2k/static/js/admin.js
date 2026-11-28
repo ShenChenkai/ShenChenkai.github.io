@@ -15,6 +15,9 @@
     if (id === "docs" && window.AdminDocs && typeof window.AdminDocs.load === "function") {
       window.AdminDocs.load();
     }
+    if (id === "notes" && window.AdminNotes && typeof window.AdminNotes.load === "function") {
+      window.AdminNotes.load();
+    }
   }
 
   tabs.forEach((t) => t.addEventListener("click", () => showTab(t.dataset.tab, true)));
@@ -1435,4 +1438,267 @@
   bindStage();
   window.AdminPortrait = { load: load };
   load();
+})();
+
+
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const DEFAULT_WORKER = "https://music-admin.shenck.workers.dev";
+
+  function isLocalPreview() {
+    const host = location.hostname;
+    return host === "127.0.0.1" || host === "localhost";
+  }
+
+  function apiBase() {
+    const el = $("worker-url");
+    return ((el && el.value) || DEFAULT_WORKER).replace(/\/+$/, "");
+  }
+
+  function headers(extra) {
+    const h = Object.assign({ "Accept": "application/json", "Content-Type": "application/json" }, extra || {});
+    const el = $("admin-pwd");
+    let pwd = (el && el.value) || "";
+    if (!pwd) {
+      try { pwd = sessionStorage.getItem("music_admin_pwd") || ""; } catch (e) { pwd = ""; }
+    }
+    if (pwd) h.Authorization = "Bearer " + pwd;
+    return h;
+  }
+
+  function setStatus(msg, ok) {
+    const el = $("notes-status");
+    if (!el) return;
+    el.hidden = !msg;
+    el.textContent = msg || "";
+    el.classList.toggle("ok", !!ok);
+  }
+
+  async function api(path, opts) {
+    opts = opts || {};
+    opts.headers = headers(opts.headers);
+    const res = await fetch(apiBase() + path, opts);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+    return data;
+  }
+
+  let categories = [];
+  let notes = [];
+  let currentSlug = "";
+
+  function selectedCategory() {
+    const el = $("notes-category");
+    return (el && el.value) || "";
+  }
+
+  function fillCategories(list, keep) {
+    categories = list || [];
+    const el = $("notes-category");
+    if (!el) return;
+    const prev = keep || el.value || "";
+    el.innerHTML = "";
+    if (!categories.length) {
+      const opt = document.createElement("option");
+      opt.value = "";
+      opt.textContent = "还没有分类";
+      el.appendChild(opt);
+      return;
+    }
+    categories.forEach((c) => {
+      const opt = document.createElement("option");
+      opt.value = c.slug;
+      opt.textContent = c.title ? (c.title + " (" + c.slug + ")") : c.slug;
+      el.appendChild(opt);
+    });
+    if (prev && categories.some((c) => c.slug === prev)) el.value = prev;
+  }
+
+  function fillList(list) {
+    notes = list || [];
+    const ol = $("notes-list");
+    if (!ol) return;
+    ol.innerHTML = "";
+    if (!notes.length) {
+      const li = document.createElement("li");
+      li.className = "admin-muted";
+      li.textContent = selectedCategory() ? "这个分类下还没有笔记。" : "请先选择分类。";
+      ol.appendChild(li);
+      return;
+    }
+    notes.forEach((n) => {
+      const li = document.createElement("li");
+      li.className = "admin-list-item";
+      if (n.slug === currentSlug) li.classList.add("is-on");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "admin-list-pick";
+      btn.textContent = (n.title || n.slug) + (n.draft ? "（草稿）" : "") + (n.date ? "  " + n.date : "");
+      btn.addEventListener("click", () => openNote(n.slug));
+      li.appendChild(btn);
+      ol.appendChild(li);
+    });
+  }
+
+  function resetForm() {
+    currentSlug = "";
+    if ($("notes-editing")) $("notes-editing").value = "";
+    if ($("notes-title")) $("notes-title").value = "";
+    if ($("notes-slug")) {
+      $("notes-slug").value = "";
+      $("notes-slug").readOnly = false;
+    }
+    if ($("notes-date")) $("notes-date").value = "";
+    if ($("notes-draft")) $("notes-draft").checked = false;
+    if ($("notes-body")) $("notes-body").value = "";
+    fillList(notes);
+  }
+
+  async function loadCategories() {
+    const data = await api("/api/categories");
+    fillCategories(data.categories || []);
+  }
+
+  async function loadNotes() {
+    const cat = selectedCategory();
+    if (!cat) {
+      fillList([]);
+      return;
+    }
+    const data = await api("/api/notes?category=" + encodeURIComponent(cat));
+    fillList(data.notes || []);
+  }
+
+  async function openNote(slug) {
+    const cat = selectedCategory();
+    if (!cat || !slug) return;
+    setStatus("正在打开…", false);
+    try {
+      const data = await api("/api/notes/" + encodeURIComponent(cat) + "/" + encodeURIComponent(slug));
+      const n = data.note || {};
+      currentSlug = n.slug || slug;
+      $("notes-editing").value = currentSlug;
+      $("notes-title").value = n.title || "";
+      $("notes-slug").value = currentSlug;
+      $("notes-slug").readOnly = true;
+      $("notes-date").value = (n.date || "").slice(0, 10);
+      $("notes-draft").checked = !!n.draft;
+      $("notes-body").value = n.body || "";
+      fillList(notes);
+      setStatus("已载入 " + currentSlug, true);
+    } catch (e) {
+      setStatus("打开失败：" + e.message, false);
+    }
+  }
+
+  async function saveNote(ev) {
+    if (ev) ev.preventDefault();
+    const cat = selectedCategory();
+    if (!cat) {
+      setStatus("请先选择分类。", false);
+      return;
+    }
+    const title = ($("notes-title").value || "").trim();
+    if (!title) {
+      setStatus("标题不能为空。", false);
+      return;
+    }
+    const isNew = !currentSlug;
+    const slug = isNew ? ($("notes-slug").value || "").trim().toLowerCase() : currentSlug;
+    if (!slug) {
+      setStatus("新建笔记需要填写路径 slug。", false);
+      return;
+    }
+    const note = {
+      slug: slug,
+      title: title,
+      date: ($("notes-date").value || "").trim(),
+      draft: !!($("notes-draft") && $("notes-draft").checked),
+      body: ($("notes-body").value || "").replace(/\r\n/g, "\n"),
+    };
+    setStatus("正在保存（会写入 GitHub main）…", false);
+    try {
+      if (isNew) {
+        const data = await api("/api/notes", { method: "POST", body: JSON.stringify({ note: Object.assign({ category: cat }, note) }) });
+        currentSlug = (data.note && data.note.slug) || slug;
+        $("notes-editing").value = currentSlug;
+        $("notes-slug").value = currentSlug;
+        $("notes-slug").readOnly = true;
+      } else {
+        await api("/api/notes/" + encodeURIComponent(cat) + "/" + encodeURIComponent(slug), {
+          method: "PUT",
+          body: JSON.stringify({ note: note }),
+        });
+      }
+      await loadNotes();
+      setStatus("已保存。约一分钟后会出现在站点上（需已部署到 main）。", true);
+    } catch (e) {
+      setStatus("保存失败：" + e.message, false);
+    }
+  }
+
+  async function deleteNote() {
+    const cat = selectedCategory();
+    if (!cat || !currentSlug) {
+      setStatus("请先打开一篇要删除的笔记。", false);
+      return;
+    }
+    if (!confirm("确定删除「" + (($("notes-title") && $("notes-title").value) || currentSlug) + "」？这会写入 GitHub main。")) return;
+    setStatus("正在删除…", false);
+    try {
+      await api("/api/notes/" + encodeURIComponent(cat) + "/" + encodeURIComponent(currentSlug), { method: "DELETE" });
+      resetForm();
+      await loadNotes();
+      setStatus("已删除。", true);
+    } catch (e) {
+      setStatus("删除失败：" + e.message, false);
+    }
+  }
+
+  async function addCategory() {
+    const title = ($("notes-cat-title").value || "").trim();
+    const slug = ($("notes-cat-slug").value || "").trim().toLowerCase();
+    if (!title || !slug) {
+      setStatus("添加分类需要名称和 slug。", false);
+      return;
+    }
+    if (!confirm("确定添加分类「" + title + "」？这会写入 GitHub main。")) return;
+    setStatus("正在添加分类…", false);
+    try {
+      await api("/api/categories", { method: "POST", body: JSON.stringify({ category: { title: title, slug: slug } }) });
+      $("notes-cat-title").value = "";
+      $("notes-cat-slug").value = "";
+      await loadCategories();
+      $("notes-category").value = slug;
+      await loadNotes();
+      setStatus("分类已添加。", true);
+    } catch (e) {
+      setStatus("添加分类失败：" + e.message, false);
+    }
+  }
+
+  async function load() {
+    setStatus("正在从 Worker 读取分类…", false);
+    try {
+      await loadCategories();
+      await loadNotes();
+      setStatus(categories.length ? "已连接。" : "还没有分类。", true);
+    } catch (e) {
+      setStatus("连不上笔记接口：" + e.message + (isLocalPreview() ? " 请先在后台登录；笔记走线上 Worker，不会写到本机 1316。" : ""), false);
+    }
+  }
+
+  if ($("notes-category")) $("notes-category").addEventListener("change", function () {
+    resetForm();
+    loadNotes().catch((e) => setStatus("读取笔记失败：" + e.message, false));
+  });
+  if ($("notes-form")) $("notes-form").addEventListener("submit", saveNote);
+  if ($("btn-notes-new")) $("btn-notes-new").addEventListener("click", function () {
+    resetForm();
+    setStatus("正在写新一篇。保存才会提交到 main。", true);
+  });
+  if ($("btn-notes-delete")) $("btn-notes-delete").addEventListener("click", deleteNote);
+  if ($("btn-notes-add-cat")) $("btn-notes-add-cat").addEventListener("click", addCategory);
+  if ($("btn-notes-reload")) $("btn-notes-reload").addEventListener("click", load);
+  window.AdminNotes = { load: load };
 })();

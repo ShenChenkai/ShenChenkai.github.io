@@ -681,10 +681,15 @@ html[lang="en"] .i18n-en { display: unset !important; }
 .polaroid-lg img { width: 218px; height: 268px; object-fit: cover; background: #d9d9d9; }
 .polaroid figcaption {
   font-size: .78rem;
-  letter-spacing: .06em;
+  letter-spacing: 0;
+  line-height: 1.35;
   text-align: center;
-  color: #6a6a6a;
+  color: #3a4248;
   padding: 10px 4px 12px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
 }
 
 /* inner rooms */
@@ -956,6 +961,23 @@ body.pic-zoom-lock { overflow: hidden; }
   grid-template-columns: repeat(2, auto);
   justify-content: center;
   gap: 32px 48px;
+}
+.album-group { margin: 0 0 40px; }
+.album-group:last-child { margin-bottom: 0; }
+.album-group-head { text-align: center; margin: 0 0 18px; }
+.album-group-head time {
+  display: block;
+  font-size: .9rem;
+  color: #3a4248;
+  margin-bottom: 6px;
+}
+.album-group-text {
+  margin: 0 auto;
+  max-width: 40em;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--ink);
+  white-space: pre-line;
 }
 
 /* guestbook room */
