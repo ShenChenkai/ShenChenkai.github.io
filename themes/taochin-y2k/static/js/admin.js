@@ -67,6 +67,9 @@
       if (window.AdminAbout && typeof window.AdminAbout.connect === "function") {
         window.AdminAbout.connect();
       }
+      if (window.AdminPortrait && typeof window.AdminPortrait.load === "function") {
+        window.AdminPortrait.load();
+      }
     },
     leaveApp() {
       document.body.classList.add("is-admin-login");
@@ -1121,4 +1124,315 @@
   if ($("docs-gpa-form")) $("docs-gpa-form").addEventListener("submit", saveGpa);
   window.AdminDocs = { load };
   if ($("pane-docs") && !$("pane-docs").hidden) load();
+})();
+
+
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const LOCAL = "http://127.0.0.1:1316";
+  const DEFAULT_WORKER = "https://music-admin.shenck.workers.dev";
+  const MAX_OUT = 5 * 1024 * 1024;
+  const MAX_SRC = 15 * 1024 * 1024;
+  const MAX_W = 1600;
+  const ASPECT = 5 / 4; // height / width
+
+  let srcUrl = "";
+  let img = null;
+  let zoom = 1;
+  let panX = 0;
+  let panY = 0;
+  let drag = null;
+
+  function isLocalPreview() {
+    const host = location.hostname;
+    return host === "127.0.0.1" || host === "localhost";
+  }
+
+  function apiBase() {
+    if (isLocalPreview()) return LOCAL;
+    const el = $("worker-url");
+    return ((el && el.value) || DEFAULT_WORKER).replace(/\/+$/, "");
+  }
+
+  function apiHeaders(extra) {
+    const headers = Object.assign({ "Accept": "application/json" }, extra || {});
+    if (!isLocalPreview()) {
+      const el = $("admin-pwd");
+      let pwd = (el && el.value) || "";
+      if (!pwd) {
+        try { pwd = sessionStorage.getItem("music_admin_pwd") || ""; } catch (e) { pwd = ""; }
+      }
+      if (pwd) headers.Authorization = "Bearer " + pwd;
+    }
+    return headers;
+  }
+
+  function setStatus(msg, ok) {
+    const el = $("ab-portrait-status");
+    if (!el) return;
+    el.hidden = !msg;
+    el.textContent = msg || "";
+    el.classList.toggle("ok", !!ok);
+  }
+
+  function fmtSize(n) {
+    if (!n && n !== 0) return "";
+    if (n < 1024) return n + " B";
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+    return (n / (1024 * 1024)).toFixed(1) + " MB";
+  }
+
+  async function api(path, opts) {
+    opts = opts || {};
+    opts.headers = apiHeaders(opts.headers);
+    const res = await fetch(apiBase() + path, opts);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+    return data;
+  }
+
+  function publicPortraitSrc() {
+    const preview = $("ab-portrait-preview");
+    if (!preview) return "/images/portrait.jpg";
+    return preview.getAttribute("data-src") || preview.getAttribute("src") || "/images/portrait.jpg";
+  }
+
+  function stageSize() {
+    const stage = $("ab-crop-stage");
+    const w = stage.clientWidth || 280;
+    const h = w * ASPECT;
+    return { w: w, h: h };
+  }
+
+  function coverScale() {
+    const s = stageSize();
+    return Math.max(s.w / img.naturalWidth, s.h / img.naturalHeight);
+  }
+
+  function scale() {
+    return coverScale() * zoom;
+  }
+
+  function clampPan() {
+    const s = stageSize();
+    const sc = scale();
+    const iw = img.naturalWidth * sc;
+    const ih = img.naturalHeight * sc;
+    panX = Math.min(0, Math.max(s.w - iw, panX));
+    panY = Math.min(0, Math.max(s.h - ih, panY));
+  }
+
+  function applyTransform() {
+    const cropImg = $("ab-crop-img");
+    if (!cropImg || !img) return;
+    clampPan();
+    const sc = scale();
+    cropImg.style.width = img.naturalWidth * sc + "px";
+    cropImg.style.height = img.naturalHeight * sc + "px";
+    cropImg.style.transform = "translate(" + panX + "px, " + panY + "px)";
+  }
+
+  function centerPan() {
+    const s = stageSize();
+    const sc = scale();
+    panX = (s.w - img.naturalWidth * sc) / 2;
+    panY = (s.h - img.naturalHeight * sc) / 2;
+  }
+
+  function openCrop(url) {
+    const crop = $("ab-crop");
+    const cropImg = $("ab-crop-img");
+    const zoomEl = $("ab-crop-zoom");
+    if (srcUrl && srcUrl.indexOf("blob:") === 0) URL.revokeObjectURL(srcUrl);
+    srcUrl = url;
+    img = new Image();
+    img.onload = function () {
+      cropImg.src = url;
+      zoom = 1;
+      if (zoomEl) zoomEl.value = "100";
+      crop.hidden = false;
+      centerPan();
+      applyTransform();
+      setStatus("已载入，按 4:5 调整后再保存。", true);
+    };
+    img.onerror = function () {
+      setStatus("无法读取这张图片。", false);
+    };
+    img.src = url;
+  }
+
+  function closeCrop() {
+    const crop = $("ab-crop");
+    if (crop) crop.hidden = true;
+    const file = $("ab-portrait-file");
+    if (file) file.value = "";
+    if (srcUrl && srcUrl.indexOf("blob:") === 0) {
+      URL.revokeObjectURL(srcUrl);
+      srcUrl = "";
+    }
+    img = null;
+  }
+
+  function exportJpeg() {
+    return new Promise(function (resolve, reject) {
+      if (!img) return reject(new Error("还没有载入图片"));
+      const s = stageSize();
+      const sc = scale();
+      let sx = -panX / sc;
+      let sy = -panY / sc;
+      let sw = s.w / sc;
+      let sh = s.h / sc;
+      sx = Math.max(0, Math.min(img.naturalWidth - 1, sx));
+      sy = Math.max(0, Math.min(img.naturalHeight - 1, sy));
+      sw = Math.max(1, Math.min(img.naturalWidth - sx, sw));
+      sh = Math.max(1, Math.min(img.naturalHeight - sy, sh));
+      let outW = Math.round(sw);
+      let outH = Math.round(outW * ASPECT);
+      if (outW > MAX_W) {
+        outW = MAX_W;
+        outH = Math.round(outW * ASPECT);
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = outW;
+      canvas.height = outH;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, outW, outH);
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
+      let quality = 0.92;
+      const tryBlob = function () {
+        canvas.toBlob(function (blob) {
+          if (!blob) return reject(new Error("无法导出 JPEG"));
+          if (blob.size > MAX_OUT && quality > 0.6) {
+            quality -= 0.08;
+            tryBlob();
+            return;
+          }
+          if (blob.size > MAX_OUT) return reject(new Error("裁剪后的图片仍超过 5 MB"));
+          resolve(blob);
+        }, "image/jpeg", quality);
+      };
+      tryBlob();
+    });
+  }
+
+  async function loadMeta() {
+    const meta = $("ab-portrait-meta");
+    const preview = $("ab-portrait-preview");
+    if (preview && !preview.getAttribute("data-src")) {
+      preview.setAttribute("data-src", preview.getAttribute("src") || "");
+    }
+    try {
+      const data = await api("/api/portrait");
+      const file = data.file || {};
+      if (meta) {
+        meta.textContent = file.exists
+          ? ("当前文件 " + (file.path || "static/images/portrait.jpg") + (file.size ? " · " + fmtSize(file.size) : ""))
+          : "工作区里还没有主页照片。";
+      }
+      if (preview && file.exists) {
+        const base = (preview.getAttribute("data-src") || "/images/portrait.jpg").split("?")[0];
+        preview.src = base + "?t=" + Date.now();
+      }
+    } catch (e) {
+      if (meta) meta.textContent = "还不能读取当前照片（" + e.message + "）。本地预览请确认 1316 已打开。";
+    }
+  }
+
+  async function saveCrop() {
+    setStatus("正在保存…", false);
+    try {
+      const blob = await exportJpeg();
+      const buf = await blob.arrayBuffer();
+      const data = await api("/api/portrait", {
+        method: "PUT",
+        headers: { "Content-Type": "image/jpeg" },
+        body: buf,
+      });
+      if ($("ab-portrait") && data.file && data.file.rel) {
+        $("ab-portrait").value = data.file.rel;
+      }
+      closeCrop();
+      await loadMeta();
+      setStatus("照片已保存。刷新首页即可看到。", true);
+    } catch (e) {
+      setStatus("保存失败：" + e.message, false);
+    }
+  }
+
+  function onFile(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    if (file.size > MAX_SRC) {
+      setStatus("图片太大（请小于 15 MB）。", false);
+      event.target.value = "";
+      return;
+    }
+    if (!/^image\/(jpeg|jpg|png|webp)$/i.test(file.type) && !/\.(jpe?g|png|webp)$/i.test(file.name || "")) {
+      setStatus("请选择 JPEG、PNG 或 WebP。", false);
+      event.target.value = "";
+      return;
+    }
+    openCrop(URL.createObjectURL(file));
+  }
+
+  function recropCurrent() {
+    const src = publicPortraitSrc().split("?")[0] + "?t=" + Date.now();
+    openCrop(src);
+  }
+
+  function bindStage() {
+    const stage = $("ab-crop-stage");
+    const zoomEl = $("ab-crop-zoom");
+    if (!stage) return;
+    stage.addEventListener("pointerdown", function (e) {
+      if (!img) return;
+      stage.setPointerCapture(e.pointerId);
+      stage.classList.add("is-dragging");
+      drag = { x: e.clientX, y: e.clientY, panX: panX, panY: panY };
+    });
+    stage.addEventListener("pointermove", function (e) {
+      if (!drag) return;
+      panX = drag.panX + (e.clientX - drag.x);
+      panY = drag.panY + (e.clientY - drag.y);
+      applyTransform();
+    });
+    function endDrag(e) {
+      if (!drag) return;
+      try { stage.releasePointerCapture(e.pointerId); } catch (err) {}
+      stage.classList.remove("is-dragging");
+      drag = null;
+    }
+    stage.addEventListener("pointerup", endDrag);
+    stage.addEventListener("pointercancel", endDrag);
+    stage.addEventListener("wheel", function (e) {
+      if (!img) return;
+      e.preventDefault();
+      const next = Math.max(1, Math.min(4, zoom * (e.deltaY < 0 ? 1.06 : 0.94)));
+      zoom = next;
+      if (zoomEl) zoomEl.value = String(Math.round(zoom * 100));
+      applyTransform();
+    }, { passive: false });
+    if (zoomEl) {
+      zoomEl.addEventListener("input", function () {
+        zoom = Math.max(1, Number(zoomEl.value) / 100);
+        applyTransform();
+      });
+    }
+  }
+
+  function load() {
+    loadMeta();
+  }
+
+  if ($("ab-portrait-file")) $("ab-portrait-file").addEventListener("change", onFile);
+  if ($("ab-portrait-recrop")) $("ab-portrait-recrop").addEventListener("click", recropCurrent);
+  if ($("ab-crop-save")) $("ab-crop-save").addEventListener("click", saveCrop);
+  if ($("ab-crop-cancel")) $("ab-crop-cancel").addEventListener("click", function () {
+    closeCrop();
+    setStatus("", false);
+  });
+  bindStage();
+  window.AdminPortrait = { load: load };
+  load();
 })();

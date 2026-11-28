@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Local writer for the unpublished y2k preview.
 
-Serves data/about.json, data/gpa.json, CV/transcript PDF uploads, and a
-privacy-limited visitor log (IP, path, time) on 127.0.0.1:1316 so it cannot
-be reached from the network.
+Serves data/about.json, data/gpa.json, CV/transcript PDF uploads, homepage
+portrait uploads, and a privacy-limited visitor log (IP, path, time) on
+127.0.0.1:1316 so it cannot be reached from the network.
 Writes only the local worktree. Does not talk to GitHub or the production Worker.
 """
 from __future__ import annotations
@@ -26,8 +26,11 @@ VISITS = Path.home() / "Library/Application Support/taochin-y2k/visits.json"
 LEGACY_VISITS = ROOT / "data" / "visits.json"
 MAX_BODY = 256 * 1024
 MAX_PDF = 5 * 1024 * 1024
+MAX_IMAGE = 5 * 1024 * 1024
 MAX_VISITS = 2000
 GPA = ROOT / "data" / "gpa.json"
+PORTRAIT = ROOT / "static" / "images" / "portrait.jpg"
+PORTRAIT_REL = "images/portrait.jpg"
 DOC_FILES = {
     "cv": ROOT / "static" / "files" / "cv.pdf",
     "transcript": ROOT / "static" / "files" / "transcript.pdf",
@@ -394,6 +397,55 @@ def save_pdf(kind: str, data: bytes):
     return file_info(kind)
 
 
+def image_kind(data: bytes):
+    if len(data) >= 3 and data[:3] == b"\xff\xd8\xff":
+        return "jpeg"
+    if len(data) >= 8 and data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "png"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
+    return None
+
+
+def is_image(data: bytes, content_type: str) -> bool:
+    kind = image_kind(data)
+    if not kind:
+        return False
+    ct = (content_type or "").split(";")[0].strip().lower()
+    allowed = {
+        "jpeg": ("image/jpeg", "image/jpg", "application/octet-stream"),
+        "png": ("image/png", "application/octet-stream"),
+        "webp": ("image/webp", "application/octet-stream"),
+    }
+    if ct and ct not in allowed[kind]:
+        return False
+    return True
+
+
+def portrait_info():
+    info = {
+        "kind": "portrait",
+        "url": "/images/portrait.jpg",
+        "path": "static/images/portrait.jpg",
+        "rel": PORTRAIT_REL,
+        "exists": PORTRAIT.is_file(),
+    }
+    if PORTRAIT.is_file():
+        info["size"] = PORTRAIT.stat().st_size
+    return info
+
+
+def save_portrait(data: bytes):
+    PORTRAIT.parent.mkdir(parents=True, exist_ok=True)
+    tmp = PORTRAIT.with_name("portrait.jpg.tmp")
+    tmp.write_bytes(data)
+    tmp.replace(PORTRAIT)
+    about = load_about()
+    about["portrait"] = PORTRAIT_REL
+    save_about(about)
+    return portrait_info()
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
@@ -424,7 +476,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?", 1)[0]
         if path in ("/api/health", "/health"):
-            self._send(200, {"ok": True, "file": str(ABOUT), "gpa": str(GPA), "visits": str(VISITS)})
+            self._send(200, {"ok": True, "file": str(ABOUT), "gpa": str(GPA), "portrait": str(PORTRAIT), "visits": str(VISITS)})
             return
         if path == "/api/about":
             try:
@@ -447,6 +499,12 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/documents":
             try:
                 self._send(200, {"ok": True, "source": "local", "files": {k: file_info(k) for k in DOC_FILES}})
+            except Exception as e:
+                self._send(500, {"error": str(e)})
+            return
+        if path == "/api/portrait":
+            try:
+                self._send(200, {"ok": True, "source": "local", "file": portrait_info()})
             except Exception as e:
                 self._send(500, {"error": str(e)})
             return
@@ -567,6 +625,33 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._send(200, {"ok": True, "source": "local", "file": info})
             return
+        if path == "/api/portrait":
+            try:
+                length = int(self.headers.get("Content-Length") or "0")
+            except ValueError:
+                self._send(400, {"error": "bad content length"})
+                return
+            if length <= 0:
+                self._send(400, {"error": "empty file"})
+                return
+            if length > MAX_IMAGE:
+                self._send(413, {"error": "image too large (max 5 MB)"})
+                return
+            data = self.rfile.read(length)
+            if not is_image(data, self.headers.get("Content-Type") or ""):
+                self._send(400, {"error": "only JPEG, PNG, or WebP is accepted"})
+                return
+            # Stored path is portrait.jpg; the admin cropper uploads JPEG.
+            if image_kind(data) != "jpeg":
+                self._send(400, {"error": "please save a JPEG (the crop tool exports JPEG)"})
+                return
+            try:
+                info = save_portrait(data)
+            except Exception as e:
+                self._send(500, {"error": str(e)})
+                return
+            self._send(200, {"ok": True, "source": "local", "file": info})
+            return
         self._send(404, {"error": "not found"})
 
 
@@ -575,7 +660,7 @@ def main():
         sys.stderr.write("missing %s\n" % ABOUT)
         sys.exit(1)
     server = ThreadingHTTPServer((HOST, PORT), Handler)
-    sys.stderr.write("local about admin on http://%s:%s  (about %s, gpa %s, visits %s)\n" % (HOST, PORT, ABOUT, GPA, VISITS))
+    sys.stderr.write("local about admin on http://%s:%s  (about %s, gpa %s, portrait %s, visits %s)\n" % (HOST, PORT, ABOUT, GPA, PORTRAIT, VISITS))
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -47,6 +47,30 @@
       <p class="admin-notice" id="admin-notice" hidden></p>
     <section class="admin-pane" id="pane-about" data-pane="about" role="tabpanel" aria-labelledby="tab-about">
       <div class="admin-panel admin-about" id="box-about">
+        <div class="admin-portrait" id="about-portrait-box">
+          <h3>主页照片</h3>
+          <p class="admin-field-hint">上传 JPEG、PNG 或 WebP，再按 4:5 自己裁剪。首页相框也是 4:5（object-fit: cover）。本机预览只写入工作区；线上若部署 Worker，保存会提交到仓库的 main 分支。</p>
+          <div class="admin-portrait-now">
+            <img id="ab-portrait-preview" src="{{ "images/portrait.jpg" | relURL }}" alt="当前主页照片">
+            <p class="admin-doc-meta" id="ab-portrait-meta">检测中…</p>
+          </div>
+          <label class="admin-field"><span>选择图片</span><input type="file" id="ab-portrait-file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"></label>
+          <div class="admin-actions">
+            <button class="admin-btn-ghost" type="button" id="ab-portrait-recrop">裁剪当前照片</button>
+          </div>
+          <div class="admin-crop" id="ab-crop" hidden>
+            <div class="admin-crop-stage" id="ab-crop-stage" tabindex="0" role="img" aria-label="4:5 裁剪框。拖动照片调整位置，用缩放滑杆放大。">
+              <img id="ab-crop-img" alt="">
+            </div>
+            <label class="admin-crop-zoom"><span>缩放</span><input type="range" id="ab-crop-zoom" min="100" max="400" value="100" step="1"></label>
+            <p class="admin-field-hint">拖动照片选择入画范围，比例锁定为 4:5。</p>
+            <div class="admin-actions">
+              <button class="nav-btn nav-btn-submit" type="button" id="ab-crop-save">保存裁剪后的照片</button>
+              <button class="admin-btn-ghost" type="button" id="ab-crop-cancel">取消</button>
+            </div>
+          </div>
+          <p class="admin-status" id="ab-portrait-status" hidden></p>
+        </div>
         <div id="about-offline">
           <p class="admin-offline-msg">本机编辑服务未开启。</p>
           <button class="admin-btn-ghost" id="btn-about-retry" type="button">重试</button>
@@ -271,5 +295,5 @@
 {{ end }}
 
 {{ define "scripts" }}
-<script src="{{ "js/admin.js" | relURL }}?v=5" defer></script>
+<script src="{{ "js/admin.js" | relURL }}?v=6" defer></script>
 {{ end }}

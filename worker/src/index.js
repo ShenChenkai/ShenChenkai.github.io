@@ -9,7 +9,8 @@
  *  - Record public visits (IP, path, timestamp only) in Workers KV — not GitHub,
  *    so a visit cannot trigger a Pages rebuild loop.
  *  - Authenticated upload/replace of static/files/cv.pdf and transcript.pdf,
- *    and data/gpa.json, via the GitHub Contents API (writes the site repo main branch).
+ *    data/gpa.json, and static/images/portrait.jpg, via the GitHub Contents API
+ *    (writes the site repo main branch).
  *
  * Secrets (set via `wrangler secret put` or the dashboard):
  *  - ADMIN_PASSWORD : the password you type in /admin/
@@ -32,6 +33,8 @@ const DEFAULTS = {
   GPA_PATH: "data/gpa.json",
   CV_PATH: "static/files/cv.pdf",
   TRANSCRIPT_PATH: "static/files/transcript.pdf",
+  PORTRAIT_PATH: "static/images/portrait.jpg",
+  ABOUT_PATH: "data/about.json",
 };
 
 // Known palette ids (must match the CSS in static/css/main.css).
@@ -419,6 +422,49 @@ export default {
         }
       }
 
+      if (url.pathname === "/api/portrait") {
+        requireAuth(request, env);
+        const cfg = config(env);
+        if (request.method === "GET") {
+          const st = await ghStat(cfg, env, cfg.portraitPath);
+          return json({
+            ok: true,
+            source: "worker",
+            file: {
+              kind: "portrait",
+              path: cfg.portraitPath,
+              url: "/images/portrait.jpg",
+              rel: "images/portrait.jpg",
+              exists: st.exists,
+              size: st.size || 0,
+            },
+          }, 200, cors);
+        }
+        if (request.method === "PUT" || request.method === "POST") {
+          const buf = await request.arrayBuffer();
+          if (!buf.byteLength) throw httpErr(400, "empty file");
+          if (buf.byteLength > 5 * 1024 * 1024) throw httpErr(413, "image too large (max 5 MB)");
+          const bytes = new Uint8Array(buf);
+          const kind = imageKind(bytes);
+          if (!isImageBytes(bytes, request.headers.get("content-type") || "")) {
+            throw httpErr(400, "only JPEG, PNG, or WebP is accepted");
+          }
+          if (kind !== "jpeg") throw httpErr(400, "please save a JPEG (the crop tool exports JPEG)");
+          const st = await ghStat(cfg, env, cfg.portraitPath);
+          await ghPutBinary(cfg, env, cfg.portraitPath, bytes, st.sha, "Update homepage portrait");
+          const about = await ghGet(cfg, env, cfg.aboutPath);
+          if (about.data && about.data.portrait !== "images/portrait.jpg") {
+            const next = Object.assign({}, about.data, { portrait: "images/portrait.jpg" });
+            await ghPut(cfg, env, cfg.aboutPath, next, about.sha, "Set homepage portrait path");
+          }
+          return json({
+            ok: true,
+            source: "worker",
+            file: { kind: "portrait", path: cfg.portraitPath, url: "/images/portrait.jpg", rel: "images/portrait.jpg", exists: true, size: bytes.length },
+          }, 200, cors);
+        }
+      }
+
       return json({ error: "Not found" }, 404, cors);
     } catch (e) {
       const status = e && e.status ? e.status : 500;
@@ -442,6 +488,8 @@ function config(env) {
     gpaPath: env.GPA_PATH || DEFAULTS.GPA_PATH,
     cvPath: env.CV_PATH || DEFAULTS.CV_PATH,
     transcriptPath: env.TRANSCRIPT_PATH || DEFAULTS.TRANSCRIPT_PATH,
+    portraitPath: env.PORTRAIT_PATH || DEFAULTS.PORTRAIT_PATH,
+    aboutPath: env.ABOUT_PATH || DEFAULTS.ABOUT_PATH,
   };
 }
 
@@ -930,6 +978,27 @@ function isPdfBytes(bytes, contentType) {
   if (magic !== "%PDF-") return false;
   const ct = String(contentType || "").split(";")[0].trim().toLowerCase();
   if (ct && ct !== "application/pdf" && ct !== "application/octet-stream") return false;
+  return true;
+}
+
+function imageKind(bytes) {
+  if (!bytes || bytes.length < 3) return null;
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "jpeg";
+  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) return "png";
+  if (bytes.length >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) return "webp";
+  return null;
+}
+
+function isImageBytes(bytes, contentType) {
+  const kind = imageKind(bytes);
+  if (!kind) return false;
+  const ct = String(contentType || "").split(";")[0].trim().toLowerCase();
+  const allowed = {
+    jpeg: ["image/jpeg", "image/jpg", "application/octet-stream"],
+    png: ["image/png", "application/octet-stream"],
+    webp: ["image/webp", "application/octet-stream"],
+  };
+  if (ct && allowed[kind].indexOf(ct) === -1) return false;
   return true;
 }
 
