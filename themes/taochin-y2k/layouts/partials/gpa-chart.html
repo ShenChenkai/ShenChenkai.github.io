@@ -80,13 +80,6 @@
       <text class="doc-chart-label" x="{{ printf "%.2f" $cx }}" y="{{ math.Add $plotBottom 26 }}" text-anchor="middle">{{ $yr.label }}</text>
       <text class="doc-chart-sub" x="{{ printf "%.2f" $cx }}" y="{{ math.Add $plotBottom 48 }}" text-anchor="middle">{{ $yr.span }}</text>
       <text class="doc-chart-sub" x="{{ printf "%.2f" $cx }}" y="{{ math.Add $plotBottom 70 }}" text-anchor="middle">{{ $yr.detail }}</text>
-      {{ if $yr.in_progress }}
-      {{ $status := $yr.status | default "in progress · grades posted so far" }}
-      {{ $statusParts := split $status " · " }}
-      {{ range $si, $sp := $statusParts }}
-      <text class="doc-chart-sub is-progress" x="{{ printf "%.2f" $cx }}" y="{{ math.Add $plotBottom (math.Add 94 (math.Mul $si 20)) }}" text-anchor="middle">{{ $sp }}</text>
-      {{ end }}
-      {{ end }}
     </g>
     {{ end }}
   </svg>
