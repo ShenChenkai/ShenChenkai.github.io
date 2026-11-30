@@ -2401,12 +2401,22 @@ body.is-transcript .colophon { margin-top: 8px; }
   border: 1px solid var(--line);
   background: var(--mist);
 }
+/* Official English transcript is a landscape scan (3508×2480). A tall
+   portrait iframe makes Chrome's PDF viewer look sideways or clipped. */
+.doc-frame-landscape {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 3508 / 2480;
+}
 @media (max-width: 700px) {
   .doc-frame { min-height: 480px; height: 72vh; }
+  .doc-frame-landscape { min-height: 0; height: auto; aspect-ratio: 3508 / 2480; }
 }
 @media print {
   .bgm { display: none !important; }
   .doc-frame { height: 80vh; break-inside: avoid; }
+  .doc-frame-landscape { height: auto; aspect-ratio: 3508 / 2480; }
 }
 
 .admin-doc-files {

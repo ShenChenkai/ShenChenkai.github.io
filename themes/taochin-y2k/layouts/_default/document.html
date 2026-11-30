@@ -40,7 +40,7 @@
     {{ end }}
   </header>
   {{ if $primary }}
-  <iframe class="doc-frame" src="{{ $primary | relURL }}" title="{{ if $pdfEn }}Official English academic record (PDF){{ else }}{{ .Title }} (PDF){{ end }}"></iframe>
+  <iframe class="doc-frame{{ if $pdfEn }} doc-frame-landscape{{ end }}" src="{{ $primary | relURL }}" title="{{ if $pdfEn }}Official English academic record (PDF){{ else }}{{ .Title }} (PDF){{ end }}"></iframe>
   {{ end }}
 </article>
 {{ end }}
