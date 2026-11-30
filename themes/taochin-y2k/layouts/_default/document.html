@@ -1,5 +1,7 @@
 {{ define "main" }}
 {{ $pdf := .Params.pdf | default "" }}
+{{ $pdfEn := .Params.pdf_en | default "" }}
+{{ $primary := $pdfEn | default $pdf }}
 {{ $gpa := site.Data.gpa }}
 <article class="doc-page">
   <header class="doc-head">
@@ -10,24 +12,35 @@
     {{ end }}
     {{ if .Params.note }}
     <p class="doc-note">{{ .Params.note }}</p>
-    {{ else if and .Params.gpa $gpa }}
+    {{ end }}
+    {{ if and .Params.gpa $gpa }}
     <div class="doc-notes">
       <p>Overall GPA is {{ printf "%.2f" (float $gpa.cumulative) }}/{{ printf "%.2f" (float ($gpa.scale | default 4.30)) }} on the 4.3 conversion scale ({{ $gpa.cumulative_credits }} credits).</p>
       {{ with $gpa.remark }}<p>{{ . }}</p>{{ end }}
       {{ range $gpa.years }}{{ if .in_progress }}
       <p>{{ .label }} includes only grades posted so far.</p>
       {{ end }}{{ end }}
+      {{ with .Params.pdf_en_note }}
+      <p>{{ . }}</p>
+      {{ end }}
+    </div>
+    {{ else if .Params.pdf_en_note }}
+    <div class="doc-notes">
+      <p>{{ .Params.pdf_en_note }}</p>
     </div>
     {{ end }}
     {{ if and .Params.gpa $gpa }}
     {{ partial "gpa-chart.html" $gpa }}
     {{ end }}
+    {{ if $pdfEn }}
+    <p class="doc-link"><a href="{{ $pdfEn | relURL }}">{{ .Params.pdf_en_link | default "Open the official English transcript (PDF)" }}</a></p>
+    {{ end }}
     {{ if $pdf }}
-    <p class="doc-link"><a href="{{ $pdf | relURL }}">{{ .Params.pdf_link | default "Open the PDF" }}</a></p>
+    <p class="doc-link"><a href="{{ $pdf | relURL }}">{{ if $pdfEn }}{{ .Params.pdf_link | default "Open the official Chinese transcript (PDF)" }}{{ else }}{{ .Params.pdf_link | default "Open the PDF" }}{{ end }}</a></p>
     {{ end }}
   </header>
-  {{ if $pdf }}
-  <iframe class="doc-frame" src="{{ $pdf | relURL }}" title="{{ .Title }} (PDF)"></iframe>
+  {{ if $primary }}
+  <iframe class="doc-frame" src="{{ $primary | relURL }}" title="{{ if $pdfEn }}Official English academic record (PDF){{ else }}{{ .Title }} (PDF){{ end }}"></iframe>
   {{ end }}
 </article>
 {{ end }}
