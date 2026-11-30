@@ -18,7 +18,6 @@
 {{ $slot := math.Div $plotW $n }}
 {{ $ticks := slice 3.0 3.5 4.0 $ymax }}
 <figure class="doc-chart">
-  <figcaption class="doc-chart-cap">Yearly GPA on the 4.3 conversion scale. The vertical axis runs from 3.0 to 4.30 (it does not start at 0). Cumulative GPA is {{ printf "%.2f" $cum }}/{{ printf "%.2f" $ymax }} ({{ $credits }} credits).</figcaption>
   <svg class="doc-chart-svg" viewBox="0 0 680 430" role="img" aria-labelledby="gpa-chart-title gpa-chart-desc">
     <title id="gpa-chart-title">Yearly GPA, 4.3 conversion scale</title>
     <desc id="gpa-chart-desc">Vertical axis from 3.0 to 4.30.{{ range $years }} {{ .label }} ({{ .span }}) {{ printf "%.2f" (float .gpa) }}, {{ .detail }}{{ if .in_progress }} ({{ .status | default "in progress · grades posted so far" }}){{ end }}.{{ end }} Cumulative GPA {{ printf "%.2f" $cum }} from {{ $credits }} credits.</desc>

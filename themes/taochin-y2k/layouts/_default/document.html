@@ -15,11 +15,15 @@
     {{ end }}
     {{ if and .Params.gpa $gpa }}
     <div class="doc-notes">
+      {{ with .Params.gpa_intro }}
+      <p>{{ . }}</p>
+      {{ else }}
       <p>Overall GPA is {{ printf "%.2f" (float $gpa.cumulative) }}/{{ printf "%.2f" (float ($gpa.scale | default 4.30)) }} on the 4.3 conversion scale ({{ $gpa.cumulative_credits }} credits).</p>
       {{ with $gpa.remark }}<p>{{ . }}</p>{{ end }}
       {{ range $gpa.years }}{{ if .in_progress }}
       <p>{{ .label }} includes only grades posted so far.</p>
       {{ end }}{{ end }}
+      {{ end }}
       {{ with .Params.pdf_en_note }}
       <p>{{ . }}</p>
       {{ end }}
