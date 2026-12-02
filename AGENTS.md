@@ -42,7 +42,7 @@ Chenkai 的个人主页。**Hugo 静态站**，部署在 **GitHub Pages**（`htt
 │   ├── thoughts.json             #   想法列表 {posts:[{id,type,date,title,body,images,source,xUrl}]}——后台管理；已是真实数据
 │   ├── life.json                 #   生活动态 {posts:[{id,date,text,images[]}]}（R2 图床 URL）——Worker 管理；想法页把 life posts 合并进想法流展示
 │   ├── guestbook.json            #   访客留言 {messages:[{id,name,body,at}]}——Worker 从 /guestbook/ 公开接口写入，后台可删；勿手改
-│   ├── about.json                #   主页简介 {name_zh,name_en,bio,email,portrait,education,projects,papers}——仅本机预览链路（scripts/local-about-admin.py），sample 标记试样
+│   ├── about.json                #   主页简介 {name_zh,name_en,bio,email,portrait,education,projects,papers}——本机预览走 1316，线上经 Worker /api/about 写入仓库 main；sample 标记试样
 │   └── site.json                 #   站点配置——Worker 管理；y2k 主题为单一视觉，palette 字段当前无效
 │
 ├── static/images/photos/         # 相册版式试样（sea/city/window/night），不是陈凯的照片

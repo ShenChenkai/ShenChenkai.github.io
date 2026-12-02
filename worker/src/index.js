@@ -9,8 +9,8 @@
  *  - Record public visits (IP, path, timestamp only) in Workers KV — not GitHub,
  *    so a visit cannot trigger a Pages rebuild loop.
  *  - Authenticated upload/replace of static/files/cv.pdf and transcript.pdf,
- *    data/gpa.json, and static/images/portrait.jpg, via the GitHub Contents API
- *    (writes the site repo main branch).
+ *    data/gpa.json, data/about.json, and static/images/portrait.jpg, via the
+ *    GitHub Contents API (writes the site repo main branch).
  *  - Authenticated image uploads to R2: album photos under life/ (POST
  *    /api/life-upload) and thought images under thoughts/ (POST
  *    /api/thought-upload). Public GET /img/<key> serves both prefixes.
@@ -468,6 +468,24 @@ export default {
             source: "worker",
             file: { kind: "portrait", path: cfg.portraitPath, url: "/images/portrait.jpg", rel: "images/portrait.jpg", exists: true, size: bytes.length },
           }, 200, cors);
+        }
+      }
+
+
+      if (url.pathname === "/api/about") {
+        requireAuth(request, env);
+        const cfg = config(env);
+        if (request.method === "GET") {
+          const { data } = await ghGet(cfg, env, cfg.aboutPath);
+          const src = data && typeof data === "object" && !Array.isArray(data) ? data : {};
+          return json({ ok: true, source: "worker", about: normalizeAbout(src) }, 200, cors);
+        }
+        if (request.method === "PUT" || request.method === "POST") {
+          const body = await request.json();
+          const about = normalizeAbout(body);
+          const { sha } = await ghGet(cfg, env, cfg.aboutPath);
+          await ghPut(cfg, env, cfg.aboutPath, about, sha, "Update homepage about content");
+          return json({ ok: true, source: "worker", about }, 200, cors);
         }
       }
 
@@ -1082,6 +1100,88 @@ function normalizeGpa(src) {
     out.years.push(year);
   });
   return out;
+}
+
+
+const ABOUT_SCALAR_KEYS = [
+  "name_zh", "name_en", "email", "email_alt",
+  "location_zh", "location_en", "portrait", "bio", "bio_en",
+];
+const ABOUT_EDU_KEYS = ["org", "detail", "when", "org_zh", "detail_zh", "when_zh"];
+
+function aboutText(s) {
+  return s == null ? "" : String(s);
+}
+
+function cleanAboutList(raw, keys) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const row = {};
+    for (const k of keys) row[k] = aboutText(item[k]).trim();
+    if (Object.values(row).some(Boolean)) out.push(row);
+  }
+  return out;
+}
+
+function formatAboutCitation(item) {
+  if (!item || typeof item !== "object") return aboutText(item).trim();
+  const direct = aboutText(item.citation).trim();
+  if (direct) return direct;
+  let title = aboutText(item.title).trim();
+  const subtitle = aboutText(item.subtitle).trim();
+  if (subtitle) title = title ? title + ": " + subtitle : subtitle;
+  const author = aboutText(item.author).trim();
+  const source = aboutText(item.source).trim();
+  const when = aboutText(item.when).trim();
+  const url = aboutText(item.url).trim();
+  const note = aboutText(item.note).trim();
+  const parts = [];
+  if (author) parts.push(author + ",");
+  if (title) parts.push("“" + title + ",”");
+  const mid = [source, when].filter(Boolean).join(", ");
+  if (mid) parts.push(mid + ".");
+  let s = parts.join(" ");
+  if (s && !s.endsWith(".")) s += ".";
+  if (url) s += " [Online]. Available: " + url;
+  if (note) s += " " + note.replace(/\.+$/, "") + ".";
+  return s.replace(/\s+/g, " ").trim();
+}
+
+function cleanAboutCitations(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const item of raw) {
+    let c = "";
+    if (typeof item === "string") c = item.trim();
+    else if (item && typeof item === "object") c = formatAboutCitation(item);
+    else continue;
+    if (c) out.push({ citation: c });
+  }
+  return out;
+}
+
+function normalizeAbout(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw httpErr(400, "body must be an object");
+  }
+  const src = payload.about && typeof payload.about === "object" && !Array.isArray(payload.about)
+    ? payload.about
+    : payload;
+  if (!src || typeof src !== "object" || Array.isArray(src)) {
+    throw httpErr(400, "about must be an object");
+  }
+  const about = {};
+  for (const k of ABOUT_SCALAR_KEYS) {
+    const v = aboutText(src[k]);
+    about[k] = (k === "bio" || k === "bio_en") ? v.replace(/\r\n/g, "\n") : v.trim();
+  }
+  about.sample = !!src.sample;
+  about.education = cleanAboutList(src.education, ABOUT_EDU_KEYS);
+  about.projects = cleanAboutCitations(src.projects);
+  about.papers = cleanAboutCitations(src.papers);
+  return about;
 }
 
 async function ghDeleteFile(cfg, env, path, sha, message) {

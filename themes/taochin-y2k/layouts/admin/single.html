@@ -74,11 +74,12 @@
           <p class="admin-status" id="ab-portrait-status" hidden></p>
         </div>
         <div id="about-offline">
-          <p class="admin-offline-msg">本机编辑服务未开启。</p>
+          <p class="admin-offline-msg">主页编辑服务未开启。</p>
           <button class="admin-btn-ghost" id="btn-about-retry" type="button">重试</button>
         </div>
-        <span class="admin-status" id="about-status" hidden>检测本地服务…</span>
+        <span class="admin-status" id="about-status" hidden>检测中…</span>
         <form id="about-form" hidden>
+          <p class="admin-field-hint">本机预览只写入工作区的 <code>data/about.json</code>；线上保存会提交到仓库的 main 分支。</p>
           <div class="admin-detect-fields admin-about-id">
             <label class="admin-field"><span>英文名</span><input type="text" id="ab-name-en"></label>
             <label class="admin-field"><span>中文名</span><input type="text" id="ab-name-zh"></label>
@@ -382,5 +383,5 @@
 {{ end }}
 
 {{ define "scripts" }}
-<script src="{{ "js/admin.js" | relURL }}?v=8" defer></script>
+<script src="{{ "js/admin.js" | relURL }}?v=9" defer></script>
 {{ end }}

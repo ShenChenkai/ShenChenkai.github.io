@@ -658,7 +658,8 @@
 
 (function () {
   const $ = (id) => document.getElementById(id);
-  const ABOUT_API = "http://127.0.0.1:1316";
+  const LOCAL = "http://127.0.0.1:1316";
+  const DEFAULT_WORKER = "https://music-admin.shenck.workers.dev";
   const EDU_FIELDS = ["org_zh", "org", "detail_zh", "detail", "when_zh", "when"];
   const LINE_FIELDS = ["citation"];
   const LABELS = {
@@ -683,19 +684,54 @@
     logEl.scrollTop = logEl.scrollHeight;
   }
 
+  function isLocalPreview() {
+    const host = location.hostname;
+    return host === "127.0.0.1" || host === "localhost";
+  }
+
+  function aboutBase() {
+    if (isLocalPreview()) return LOCAL;
+    const el = $("worker-url");
+    return ((el && el.value) || DEFAULT_WORKER).replace(/\/+$/, "");
+  }
+
+  function aboutPassword() {
+    const el = $("admin-pwd");
+    let pwd = (el && el.value) || "";
+    if (!pwd) {
+      try { pwd = sessionStorage.getItem("music_admin_pwd") || ""; } catch (e) { pwd = ""; }
+    }
+    return pwd;
+  }
+
+  function aboutHeaders(extra) {
+    const headers = Object.assign({ "Accept": "application/json" }, extra || {});
+    if (!isLocalPreview()) {
+      const pwd = aboutPassword();
+      if (pwd) headers.Authorization = "Bearer " + pwd;
+    }
+    return headers;
+  }
+
   function setStatus(text, ok) {
     const el = $("about-status");
     if (!el) return;
     el.textContent = text || "";
     el.classList.toggle("ok", !!ok);
-    const quiet = !text || text === "检测本地服务…" || text === "已连接本机预览";
+    const quiet = !text || text === "检测中…" || text === "已连接本机预览" || text === "已加载主页字段";
     el.hidden = quiet;
   }
 
+  function setOfflineMessage(text) {
+    const el = $("about-offline") && $("about-offline").querySelector(".admin-offline-msg");
+    if (el) el.textContent = text;
+  }
+
   async function aboutApi(path, method, payload) {
-    const res = await fetch(ABOUT_API + path, {
+    const headers = aboutHeaders(payload ? { "Content-Type": "application/json" } : undefined);
+    const res = await fetch(aboutBase() + path, {
       method: method || "GET",
-      headers: { "Content-Type": "application/json" },
+      headers: headers,
       body: payload ? JSON.stringify(payload) : undefined,
     });
     const data = await res.json().catch(() => ({}));
@@ -981,19 +1017,36 @@
   }
 
   async function connectAbout() {
-    setStatus("检测本地服务…", false);
+    setStatus("检测中…", false);
+    if (!isLocalPreview() && !aboutPassword()) {
+      $("about-form").hidden = true;
+      $("about-offline").hidden = false;
+      setOfflineMessage("请先登录后再编辑主页。");
+      setStatus("请先登录", false);
+      log("请先登录后再编辑主页。", "error");
+      return;
+    }
     try {
       const data = await aboutApi("/api/about");
       fillForm(data.about || {});
       $("about-form").hidden = false;
       $("about-offline").hidden = true;
-      setStatus("已连接本机预览", true);
-      log("已加载本机主页字段。");
+      if (isLocalPreview()) {
+        setStatus("已连接本机预览", true);
+        log("已加载本机主页字段。");
+      } else {
+        setStatus("已加载主页字段", true);
+        log("已加载主页字段。");
+      }
     } catch (e) {
       $("about-form").hidden = true;
       $("about-offline").hidden = false;
-      setStatus("本地服务未开启", false);
-      log("主页编辑服务连不上：请确认本机 1316 端口已打开。", "error");
+      const msg = isLocalPreview()
+        ? ("本机编辑服务未开启或连不上（" + e.message + "）。请确认 1316 已打开。")
+        : ("主页编辑服务连不上（" + e.message + "）。请先登录，并确认 Worker 可用。");
+      setOfflineMessage(msg);
+      setStatus(isLocalPreview() ? "本机服务未开启" : "请先登录或重试", false);
+      log(msg, "error");
     }
   }
 
@@ -1007,7 +1060,9 @@
     }
     try {
       await aboutApi("/api/about", "POST", { about });
-      log("主页已保存到本机预览。刷新首页即可看到。");
+      log(isLocalPreview()
+        ? "主页已保存到本机预览。刷新首页即可看到。"
+        : "主页已保存，将写入仓库的 main 分支。");
       setStatus("已保存", true);
       const notice = $("admin-notice");
       if (notice) { notice.hidden = true; notice.textContent = ""; }
